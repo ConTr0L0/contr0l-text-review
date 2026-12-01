@@ -1,5 +1,5 @@
     (() => {
-      const APP_VERSION = '1.3.1';
+      const APP_VERSION = '1.3.3';
       const STORAGE_KEY = 'final_review_system_data_v141';
       const DARK_KEY = 'final_review_dark_mode';
       const MOTION_KEY = 'final_review_motion';
@@ -33,6 +33,7 @@
       ];
 
       const CHANGELOG = [
+        { date:'2026.12.01', version:'v1.3.3', content:'识题与题库管理全面整理：文档与 PDF 的文本层按坐标重建，自动修复排版换行、选项粘连与页码干扰，末尾参考答案自动回填题目；练习覆盖单选、多选、判断、填空、简答与综合题，含错题重练、综合测试与正确率统计；题库支持重命名、同名合并去重、待补答案筛选与就地补改答案；练习与综合测试可选本次题量；识别支持多家 AI 供应商与自定义兼容地址，并有本地规则识别兜底；界面提供深色模式、三档动效与移动端安全区适配。' },
         { date:'2026.09.23', version:'v1.3.2', content:'首页首屏重构：新增长程莫比乌斯环带 3D 滚动揭示，联动旋转、放大、蓝色转白、白块扩展与灰化；标题保留单一可见展示，副标题更新为“Simply Lovely”；柔化首页控件反馈，并调整题库与学习轨迹区域位置。' },
         { date:'2026.09.18', version:'v1.3.1', content:'移动端专项适配：补齐刘海屏/底部 Home 条安全区（viewport-fit=cover + safe-area-inset），底部题号提示不再被遮挡；练习页顶栏窄屏改为横向滑动不再换行、跳题条独占一行且圆点加大到 32px；触屏去掉双击缩放与点击延迟，键盘快捷键提示仅在非触屏显示，输入框字号提到 16px（iOS 聚焦不再自动放大页面）；长公式/长单词自动换行不再撑破卡片；窄屏关闭大面积固定背景、粘顶栏玻璃模糊降档、切题位移幅度减半，滚动与切题更跟手。' },
         { date:'2026.09.12', version:'v1.3', content:'视觉与动效全面升级：建立完整设计令牌与三层玻璃表面系统；深色模式改为圆形揭示转场；页面转场只作用于内容区并带前进/后退方向感；新增三档动效开关（完整/精简/关闭）与系统减弱动效适配；练习页新增切题方向动画、滑动模式指示器、可横向滚动的跳题条与键盘跳题；结果页改为弹性计数、发光圆环与中心爆发粒子；更新日志移出首页；修复：动效关闭后按钮失去按压反馈、弹窗未做焦点陷阱、返回上一层丢失滚动位置。' },
@@ -926,6 +927,7 @@
           </button>
           <div class="flex gap-2 flex-wrap rise-item" style="animation-delay:70ms">
             <button class="btn-ghost text-sm" onclick="window._browseSubject('${appState.currentSubjectId}')">浏览全部题目</button>
+            <button class="btn-ghost text-sm" onclick="window._renameSubject('${appState.currentSubjectId}')">重命名</button>
             ${wrongTotal>0?`<button class="btn-ghost text-sm" style="color:var(--red)" onclick="window._clearWrongBook()">清空错题本</button>`:''}
             <button class="btn-ghost text-sm" style="color:var(--red)" onclick="window._deleteSubject('${appState.currentSubjectId}')">删除题库</button>
           </div>
@@ -951,6 +953,9 @@
             <h2 class="text-xl font-semibold mt-2">浏览题库：${escapeHtml(sub.name)}</h2>
           </div>
           <input type="text" class="input-elegant" id="searchInput" placeholder="搜索题目..." oninput="window._filterBrowse()">
+          <div class="flex gap-2 flex-wrap">
+            <button class="btn-ghost text-sm" id="pendingToggle" onclick="window._toggleBrowsePending()">只看待补答案</button>
+          </div>
           <div id="browseList" class="space-y-3"></div>
         </div>`;
       }
@@ -966,7 +971,7 @@
         const cat = appState.currentCategory;
         return `
         <div class="space-y-4">
-          <div class="exam-bar rise-item">
+          <div class="exam-bar">
             <div class="exam-bar-row flex items-center gap-2 flex-wrap">
               <button class="btn-ghost text-sm" onclick="window._back()">← 返回</button>
               <span class="tag-pill tag-${cat}">${TYPE_NAMES[cat]||cat}</span>
@@ -979,15 +984,17 @@
               <button class="btn-ghost text-sm" id="catalogBtn" onclick="window._openCatalog()" style="display:none">目录</button>
               <button class="btn-primary text-sm ml-auto" id="resultBtn" onclick="window._goToResult()" style="display:none">查看结果</button>
             </div>
-            <div class="flex items-center gap-3 mt-3">
-              <div class="flex-1 progress-line"><div class="progress-line-fill" id="progressFill"></div></div>
-              <span class="text-xs num" id="answeredCount" aria-live="polite">${answered}/${total}</span>
-              <span class="text-xs num" style="color:var(--green-text)" id="correctCount">${correct}</span>
-              <span class="text-xs num" style="color:var(--red)" id="wrongCount">${Object.values(appState.answeredSet).filter(v=>v==='wrong').length}</span>
+            <div class="exam-meta">
+              <div class="progress-line exam-progress"><div class="progress-line-fill" id="progressFill"></div></div>
+              <div class="exam-stats">
+                <span class="exam-stat" id="answeredCount" aria-live="polite">${answered}/${total}</span>
+                <span class="exam-stat is-correct" id="correctCount" title="已答对">${correct}</span>
+                <span class="exam-stat is-wrong" id="wrongCount" title="已答错">${Object.values(appState.answeredSet).filter(v=>v==='wrong').length}</span>
+              </div>
             </div>
           </div>
           <div class="card-elegant p-4 sm:p-6" id="questionCard"><div id="questionInner"></div></div>
-          <div class="exam-nav flex justify-between items-center gap-2 rise-item" style="animation-delay:60ms">
+          <div class="exam-nav flex justify-between items-center gap-2">
             <button class="btn-ghost text-sm press" onclick="window._prevQuestion()" id="prevBtn">← 上一题</button>
             <div id="jumpBar" class="flex-1 flex gap-1 overflow-x-auto py-1 justify-start sm:justify-center"></div>
             <button class="btn-ghost text-sm press" onclick="window._nextQuestion()" id="nextBtn">下一题 →</button>
@@ -996,7 +1003,7 @@
         </div>`;
       }
 
-      function startExam(subId, cat, mode) {
+      function startExam(subId, cat, mode, limit) {
         const sub = appState.subjects[subId];
         if (!sub) return;
         let items = [];
@@ -1021,8 +1028,15 @@
         if (!items.length) return showToast('该分类暂无题目','error');
         appState.currentSubjectId = subId;
         appState.currentCategory = cat;
-        appState._originalOrder = items;
-        appState.currentQuestions = mode === 'shuffle' ? shuffleArr(items) : items.slice();
+        // 题量限制：选择 5/10/20 题时只练这么多（顺序取前 N，乱序先打乱再取）
+        const wanted = Number(limit) > 0 ? Math.floor(Number(limit)) : 0;
+        let pool = items;
+        if (wanted && wanted < items.length) {
+          pool = (mode === 'order' ? items : shuffleArr(items)).slice(0, wanted);
+          showToast(`本次练习 ${pool.length} 题（本类共 ${items.length} 题）`, 'info');
+        }
+        appState._originalOrder = pool;
+        appState.currentQuestions = mode === 'shuffle' ? shuffleArr(pool) : pool.slice();
         appState.currentMode = mode;
         appState._sessionStartMode = mode;
         appState._lastAnswerMode = mode === 'view' ? 'order' : mode;
@@ -1072,7 +1086,7 @@
           pf.style.transform = `scaleX(${ratio})`;
         }
         const qi = document.getElementById('qIndicator');
-        if (qi) qi.innerHTML = `第 ${idx+1} / ${questions.length} 题${isView?' · 看题模式':''}<span class="kbd-only"> · 键盘 ← → 切题，数字键跳题</span>`;
+        if (qi) qi.innerHTML = `第 ${idx+1} / ${questions.length} 题${isView?' · 看题模式':''}<span class="kbd-only"> · 键盘 ← → 切题，数字键跳题</span><span class="touch-only"> · 左右滑动切题</span>`;
         const pb = document.getElementById('prevBtn');
         const nb = document.getElementById('nextBtn');
         if (pb) { pb.disabled = idx <= 0; pb.style.opacity = idx <= 0 ? '.4' : '1'; }
@@ -1793,6 +1807,19 @@
 
         // 题库主页
         window._deleteSubject = (id) => { if (confirm('删除该题库？')) { delete appState.subjects[id]; delete appState.wrongBook[id]; saveData(); navigateTo('home'); } };
+        window._renameSubject = (id) => {
+          const targetId = id || appState.currentSubjectId;
+          const sub = appState.subjects[targetId];
+          if (!sub) return;
+          const input = prompt('新的题库名称', sub.name);
+          if (input === null) return;
+          const name = String(input).trim().slice(0, 200);
+          if (!name) return showToast('名称不能为空','error');
+          if (name === sub.name) return;
+          if (Object.entries(appState.subjects).some(([sid, s]) => sid !== targetId && s.name === name)) return showToast(`已存在同名题库「${name}」`,'error');
+          appState.subjects[targetId] = { ...sub, name };
+          if (saveData()) { renderView(); showToast(`已重命名为「${name}」`,'success'); }
+        };
         window._browseSubject = (id) => { appState.currentSubjectId = id; navigateTo('browse'); };
         window._clearWrongBook = () => {
           const n = totalWrongCount(appState.currentSubjectId);
@@ -1813,6 +1840,15 @@
           else if (isWrong) count = totalWrongCount(appState.currentSubjectId);
           else count = (sub.questions[cat]?.length || 0);
           if (!count) return showToast(isWrong ? '错题本是空的，完成练习后会自动收录错题' : '该分类暂无题目','error');
+          window._examLimit = 0;
+          const limitOptions = [0, 5, 10, 20].filter(n => n === 0 || n < count);
+          const limitChips = limitOptions.length > 1 ? `
+              <div class="space-y-1">
+                <p class="text-xs text-secondary">本次练习题量<span id="limitHint" style="margin-left:6px;color:var(--accent)">全部 ${count} 题</span></p>
+                <div class="flex gap-2">
+                  ${limitOptions.map(n => `<button class="${n === 0 ? 'btn-primary' : 'btn-ghost'} text-sm flex-1" data-limit="${n}" onclick="window._setExamLimit(${n})">${n ? n + ' 题' : '全部'}</button>`).join('')}
+                </div>
+              </div>` : '';
           const name = isComp ? '综合测试' : isWrong ? '错题复习' : TYPE_NAMES[cat];
           const iconColor = isWrong ? 'var(--red)' : isComp ? 'var(--purple)' : 'var(--accent)';
           const iconBg = isWrong ? 'color-mix(in srgb, var(--red) 10%, transparent)' : isComp ? 'color-mix(in srgb, var(--purple) 10%, transparent)' : 'color-mix(in srgb, var(--accent) 10%, transparent)';
@@ -1824,6 +1860,7 @@
                 <h3 class="text-lg font-semibold">${name}</h3>
                 <p class="text-sm text-secondary">共 ${count} 题 · 选择作答方式</p>
               </div>
+              ${limitChips}
               <button class="mode-opt" onclick="window._startExamWith('order')">
                 <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent)">${iconSvg('arrowRight', 22)}</span>
                 <span class="text-left"><span class="block font-semibold text-sm">顺序作答</span><span class="text-xs text-secondary">按${isComp?'题型分组':'题目'}顺序逐题作答，即时批改</span></span>
@@ -1842,27 +1879,112 @@
                 <button class="btn-ghost flex-1" onclick="window._closeModal()">取消</button>
               </div>
             </div>`);
-          window._startExamWith = (mode) => { closeModal(); startExam(appState.currentSubjectId, cat, mode); };
+          window._setExamLimit = (n) => {
+            window._examLimit = Number(n) || 0;
+            document.querySelectorAll('[data-limit]').forEach(b => {
+              const on = Number(b.dataset.limit) === window._examLimit;
+              b.className = (on ? 'btn-primary' : 'btn-ghost') + ' text-sm flex-1';
+              b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            const hint = document.getElementById('limitHint');
+            if (hint) hint.textContent = window._examLimit ? `本次 ${window._examLimit} 题` : `全部 ${count} 题`;
+          };
+          window._startExamWith = (mode) => { closeModal(); startExam(appState.currentSubjectId, cat, mode, window._examLimit || 0); };
         };
 
         // 浏览
         window._filterBrowse = () => {
           const keyword = document.getElementById('searchInput')?.value.toLowerCase() || '';
-          const filtered = (window._allBrowseQuestions || []).filter(q => String(q.question?.q||'').toLowerCase().includes(keyword) || (Array.isArray(q.question?.opts) && q.question.opts.some(o=>String(o||'').toLowerCase().includes(keyword))));
+          const onlyPending = Boolean(window._browseOnlyPending);
+          const filtered = (window._allBrowseQuestions || []).filter(q => {
+            if (onlyPending && !questionNeedsReview(q.type, q.question)) return false;
+            return String(q.question?.q||'').toLowerCase().includes(keyword)
+              || (Array.isArray(q.question?.opts) && q.question.opts.some(o=>String(o||'').toLowerCase().includes(keyword)));
+          });
           const container = document.getElementById('browseList');
           if (container) {
-            container.innerHTML = filtered.map(q => `
-              <div class="card-elegant card-hover p-3">
-                <div class="flex justify-between"><span class="tag-pill tag-${q.type}">${q.typeName} #${q.index+1}</span></div>
+            container.innerHTML = filtered.map(q => {
+              const pending = questionNeedsReview(q.type, q.question);
+              const realIdx = (window._allBrowseQuestions || []).indexOf(q);
+              return `
+              <div class="card-elegant card-hover p-3${pending?'':''}">
+                <div class="flex justify-between items-center gap-2">
+                  <span class="tag-pill tag-${q.type}">${q.typeName} #${q.index+1}</span>
+                  ${pending
+                    ? `<button class="btn-ghost text-xs" style="color:var(--orange-text)" onclick="window._fixAnswer(${realIdx})">补答案</button>`
+                    : `<button class="btn-ghost text-xs" onclick="window._fixAnswer(${realIdx})">改答案</button>`}
+                </div>
                 <p class="font-medium mt-1">${escapeHtml(q.question.q)}</p>
-                ${q.type==='single'?`<div class="text-sm text-secondary">选项：${q.question.opts?.map((o,i)=>String.fromCharCode(65+i)+'. '+escapeHtml(o)).join('；')}</div><p class="text-sm" style="color:var(--green-text)">答案：${String.fromCharCode(65+Number(q.question.ans))}</p>`:''}
-                ${q.type==='multi'?`<div class="text-sm text-secondary">选项：${q.question.opts?.map((o,i)=>String.fromCharCode(65+i)+'. '+escapeHtml(o)).join('；')}</div><p class="text-sm" style="color:var(--green-text)">答案：${(Array.isArray(q.question.ans)?q.question.ans:[]).map(i=>String.fromCharCode(65+Number(i))).join('')}</p>`:''}
-                ${q.type==='judge'?`<p class="text-sm" style="color:var(--green-text)">答案：${q.question.ans?'正确':'错误'}</p>`:''}
-                ${q.type==='fill'?`<p class="text-sm" style="color:var(--green-text)">答案：${escapeHtml(q.question.ans)}</p>`:''}
-                ${q.type==='short'?`<p class="text-sm" style="color:var(--green-text)">参考答案：${escapeHtml(q.question.a)}</p>`:''}
-              </div>`).join('') || '<p class="text-secondary">无匹配题目</p>';
+                ${q.type==='single'?`<div class="text-sm text-secondary">选项：${q.question.opts?.map((o,i)=>String.fromCharCode(65+i)+'. '+escapeHtml(o)).join('；')}</div><p class="text-sm" style="color:var(--green-text)">答案：${pending?'<span style="color:var(--orange-text)">待核对</span>':String.fromCharCode(65+Number(q.question.ans))}</p>`:''}
+                ${q.type==='multi'?`<div class="text-sm text-secondary">选项：${q.question.opts?.map((o,i)=>String.fromCharCode(65+i)+'. '+escapeHtml(o)).join('；')}</div><p class="text-sm" style="color:var(--green-text)">答案：${pending?'<span style="color:var(--orange-text)">待核对</span>':(Array.isArray(q.question.ans)?q.question.ans:[]).map(i=>String.fromCharCode(65+Number(i))).join('')}</p>`:''}
+                ${q.type==='judge'?`<p class="text-sm" style="color:var(--green-text)">答案：${typeof q.question.ans==='boolean'?(q.question.ans?'正确':'错误'):'<span style="color:var(--orange-text)">待核对</span>'}</p>`:''}
+                ${q.type==='fill'?`<p class="text-sm" style="color:var(--green-text)">答案：${String(q.question.ans||'').trim()?escapeHtml(q.question.ans):'<span style="color:var(--orange-text)">待核对</span>'}</p>`:''}
+                ${q.type==='short'?`<p class="text-sm" style="color:var(--green-text)">参考答案：${String(q.question.a||'').trim()?escapeHtml(q.question.a):'<span style="color:var(--orange-text)">待补答案（练习时跳过）</span>'}</p>`:''}
+              </div>`;
+            }).join('') || '<p class="text-secondary">无匹配题目</p>';
+            const toggle = document.getElementById('pendingToggle');
+            if (toggle) toggle.textContent = onlyPending ? '显示全部题目' : `只看待补答案（${(window._allBrowseQuestions||[]).filter(q=>questionNeedsReview(q.type,q.question)).length}）`;
           }
         };
+        // 单题补/改答案：错答案、无答案都能就地修，存回题库后立即可练
+        window._toggleBrowsePending = () => { window._browseOnlyPending = !window._browseOnlyPending; window._filterBrowse?.(); };
+        window._fixAnswer = (realIdx) => {
+          const item = (window._allBrowseQuestions || [])[realIdx];
+          if (!item) return;
+          window._fixTarget = realIdx;
+          const { type, question: q, typeName } = item;
+          const optLines = Array.isArray(q.opts) ? q.opts.map((o,i) => String.fromCharCode(65+i) + '. ' + o).join('\n') : '';
+          let field = '';
+          if (type === 'single') field = `<label class="text-xs">答案（A/B/C/D）</label><input class="input-elegant text-sm" id="fixAnsInput" value="${Number.isInteger(q.ans) ? String.fromCharCode(65 + q.ans) : ''}" placeholder="如 A">`;
+          else if (type === 'multi') field = `<label class="text-xs">答案（如 ABD）</label><input class="input-elegant text-sm" id="fixAnsInput" value="${(Array.isArray(q.ans) ? q.ans : []).map(i => String.fromCharCode(65 + Number(i))).join('')}" placeholder="如 ABD">`;
+          else if (type === 'judge') field = `<label class="text-xs">答案</label><select class="input-elegant text-sm" id="fixAnsInput"><option value="">待核对</option><option value="true" ${q.ans === true ? 'selected' : ''}>正确 √</option><option value="false" ${q.ans === false ? 'selected' : ''}>错误 ×</option></select>`;
+          else if (type === 'fill') field = `<label class="text-xs">答案</label><input class="input-elegant text-sm" id="fixAnsInput" value="${escapeHtml(q.ans || '')}">`;
+          else field = `<label class="text-xs">参考答案</label><textarea class="input-elegant text-sm" id="fixAnsInput" style="min-height:130px">${escapeHtml(q.a || '')}</textarea>`;
+          openModal(`<div class="p-5 sm:p-6 space-y-3">
+            <h3 class="font-semibold">${questionNeedsReview(type, q) ? '补答案' : '改答案'} · ${typeName} #${item.index + 1}</h3>
+            <p class="text-sm text-secondary">${escapeHtml(q.q)}</p>
+            ${optLines ? `<pre class="text-xs text-secondary" style="white-space:pre-wrap;font-family:inherit">${escapeHtml(optLines)}</pre>` : ''}
+            ${field}
+            <div class="flex gap-2"><button class="btn-primary flex-1" onclick="window._saveFixAnswer()">保存</button><button class="btn-ghost" onclick="window._closeModal()">取消</button></div>
+          </div>`);
+        };
+        window._saveFixAnswer = () => {
+          const item = (window._allBrowseQuestions || [])[window._fixTarget];
+          const sub = appState.subjects[appState.currentSubjectId];
+          const el = document.getElementById('fixAnsInput');
+          if (!item || !sub || !el) return;
+          const raw = String(el.value || '').trim();
+          const arr = sub.questions[item.type];
+          if (!Array.isArray(arr) || !arr[item.index]) return;
+          const next = { ...arr[item.index] };
+          if (item.type === 'single') {
+            const letter = raw.toUpperCase().replace(/[^A-H]/g, '');
+            next.ans = letter ? letter.charCodeAt(0) - 65 : null;
+            if (next.ans !== null && next.ans >= (next.opts || []).length) return showToast('答案超出选项范围','error');
+          } else if (item.type === 'multi') {
+            const letters = [...new Set(raw.toUpperCase().replace(/[^A-H]/g, '').split(''))].sort();
+            if (!letters.length) next.ans = null;
+            else {
+              const idxs = letters.map(c => c.charCodeAt(0) - 65);
+              if (idxs.some(i => i >= (next.opts || []).length)) return showToast('答案超出选项范围','error');
+              next.ans = idxs;
+            }
+          } else if (item.type === 'judge') {
+            next.ans = raw === 'true' ? true : raw === 'false' ? false : null;
+          } else if (item.type === 'fill') {
+            next.ans = raw;
+          } else {
+            next.a = raw;
+          }
+          const questions = { ...sub.questions, [item.type]: arr.map((q, i) => (i === item.index ? next : q)) };
+          appState.subjects = { ...appState.subjects, [appState.currentSubjectId]: { ...sub, questions } };
+          if (!saveData()) return;
+          closeModal();
+          window._allBrowseQuestions = (window._allBrowseQuestions || []).map((q, i) => i === window._fixTarget ? { ...q, question: next } : q);
+          window._filterBrowse?.();
+          showToast(questionNeedsReview(item.type, next) ? '已保存，但答案仍不完整' : '答案已更新，下次练习生效', questionNeedsReview(item.type, next) ? 'error' : 'success');
+        };
+
 
         // 练习页
         const answerFx = (ok) => {
@@ -2306,6 +2428,14 @@
 3. 判断题：题干要求判断对错、有“对/错”“正确/错误”“√/×”，或答案只有“√/×/正确/错误”。判定为判断，不要和单选混淆。
 4. 填空题：题干有 “（ ）” “( )” “____” 等空缺，或题目标注“填空”。无选项。
 5. 简答题：没有选项、需要文字作答，题目标注“简答/问答/论述/名词解释”，或答案是一整句解释。
+6. 注意题号会在大题之间重新从 1 开始：同一段文本里出现多个大题标题（一、单项选择 / 二、多项选择 / 三、判断 / 四、简答）时，按标题判断题型，不要只靠题号。
+
+## 一（二）、常见排版陷阱（必查）
+- 选项可能挤在一行且没有空格，如「A.1B.2C.4D.不限」「A.不退还B.未使用区间C.全程D.已乘区间」：必须按字母位置切成 4 个选项，opts 里只保留选项正文，不带「A.」前缀。
+- 题干可能被换行截断（「…未满（）周岁儿童应当随同成年人旅」+「行。」）：拼接成完整一句，中间不要加空格。
+- 独立的页码（如单独一行的「5」「12」「- 7 -」）不是题目，遇到就跳过。
+- 卷子末尾如果出现「参考答案」段落，那里面是答案表（「1.A2.D3.D」「3.√4.×」），不是题目，不要提取成题目；题目本身如果没写答案，ans 就留 null，不要编造。
+- 选项字母后面的顿号/句点可能是全角「、」「．」，也可能紧贴正文，都要能分开。
 
 ## 二、填空题题干清理规则（非常重要）
 如果原文题干中已经写入了答案，必须把答案从题干中删掉，换成空白，再放进 q 字段：
@@ -2336,7 +2466,7 @@
         const m = String((e && e.message) || e);
         return /failed to fetch|networkerror|load failed|cors|blocked by|mixed content/i.test(m);
       }
-      function chunkText(text, maxLen = 9000) {
+      function chunkText(text, maxLen = 3200) {
         const blocks = splitBlocksV2(text);
         const chunks = [];
         let cur = '';
@@ -2470,30 +2600,37 @@
         return false;
       }
 
+      function localParseWithKey(text, key) {
+        const parsed = normalizeParsedQuestions(parseQuestionsFromTextV2(text));
+        window._answerKeyFilled = applyAnswerKey(parsed, key || {});
+        return parsed;
+      }
       async function doRecognitionV2(text) {
+        const prepped = prepareRecognitionText(text);
+        window._recognitionPrepared = prepped;
         const mode = window._recognitionMode || 'ai';
         if (mode === 'local') {
           window._recognitionUsedFallback = false;
-          return normalizeParsedQuestions(parseQuestionsFromTextV2(text));
+          return localParseWithKey(prepped.text, prepped.key);
         }
-        return await aiRecognitionV2(text);
+        return await aiRecognitionV2(prepped.text, prepped.key);
       }
 
       // ========== V2：AI 识别（流式响应） ==========
-      async function aiRecognitionV2(text) {
+      async function aiRecognitionV2(text, key) {
         const cfg = appState.aiConfig || loadAiConfig();
         appState.aiConfig = cfg;
         const statusEl = document.getElementById('uploadStatus');
         if (!cfg.baseUrl || !cfg.model) {
           showToast('请先在「AI 模型配置」中选择供应商并保存','error');
           window._recognitionUsedFallback = true;
-          return normalizeParsedQuestions(parseQuestionsFromTextV2(text));
+          return localParseWithKey(text, key);
         }
         if (!cfg.apiKey) {
           showToast('未填写 API Key，已改用本地规则识别','error');
           if (statusEl) statusEl.innerHTML = '<span style="color:orange">未填写 API Key，已自动切换本地规则识别。</span>';
           window._recognitionUsedFallback = true;
-          return normalizeParsedQuestions(parseQuestionsFromTextV2(text));
+          return localParseWithKey(text, key);
         }
         const modelLabel = cfg.displayName || cfg.model;
         if (statusEl) statusEl.innerHTML = '<span>正在调用 ' + escapeHtml(cfg.name) + '（' + escapeHtml(modelLabel) + '）识别<span id="chunkStatus"></span>…</span>';
@@ -2502,20 +2639,50 @@
           throwIfRecognitionCancelled();
           const chunks = chunkText(text);
           const merged = { single:[], multi:[], judge:[], fill:[], short:[] };
-          for (let i = 0; i < chunks.length; i++) {
-            throwIfRecognitionCancelled();
-            const cs = document.getElementById('chunkStatus');
-            if (cs && chunks.length > 1) cs.textContent = '（' + (i + 1) + '/' + chunks.length + ' 段）';
-            const { content } = await callProviderOnce(chunks[i], cfg);
+          // 单块：取流式内容 → 去掉思考段/围栏 → 抓最外层 JSON → 归一化
+          const parseOne = async (sourceText) => {
+            const { content } = await callProviderOnce(sourceText, cfg);
             let cleanContent = String(content || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
             cleanContent = cleanContent.replace(/```json\s*|```/g, '').trim();
             const jsonMatch = cleanContent.match(/\{[\s\S]*\}/);
             if (!jsonMatch) throw new Error('未找到有效的 JSON 对象');
-            mergeParsedResults(merged, normalizeParsedQuestions(robustJSONParse(jsonMatch[0])));
+            return normalizeParsedQuestions(robustJSONParse(jsonMatch[0]));
+          };
+          let failedChunks = 0;
+          for (let i = 0; i < chunks.length; i++) {
+            throwIfRecognitionCancelled();
+            const cs = document.getElementById('chunkStatus');
+            if (cs && chunks.length > 1) cs.textContent = '（' + (i + 1) + '/' + chunks.length + ' 段）';
+            let done = false;
+            let lastErr = null;
+            // 输出被截断是这条链路上最常见的失败（模型写 JSON 写到一半就到 max_tokens），
+            // 第一次失败后把本段再对半切开重试，而不是整份文件降级成本地规则。
+            for (let attempt = 0; attempt < 2 && !done; attempt++) {
+              const sources = attempt === 0
+                ? [chunks[i]]
+                : chunkText(chunks[i], Math.max(600, Math.ceil(chunks[i].length / 2)));
+              try {
+                for (const src of sources) {
+                  throwIfRecognitionCancelled();
+                  mergeParsedResults(merged, await parseOne(src));
+                }
+                done = true;
+              } catch (e) {
+                lastErr = e;
+                if (recognitionController?.signal.aborted || e?.message === '识别已取消' || e?.noRetry) throw e;
+                if (attempt === 0) await new Promise(r => setTimeout(r, 500));
+              }
+            }
+            if (!done) {
+              failedChunks++;
+              console.warn('第 ' + (i + 1) + '/' + chunks.length + ' 段识别失败：', lastErr?.message || lastErr);
+            }
           }
           const result = dedupeParsedQuestions(merged);
+          // 题干里通常不带答案，卷子末尾的「参考答案」才是唯一来源；按题型内序号合并进来
+          window._answerKeyFilled = applyAnswerKey(result, key || {});
           const total = result.single.length + result.multi.length + result.judge.length + result.fill.length + result.short.length;
-          if (!total) throw new Error('模型没有识别出任何题目');
+          if (!total) throw new Error(failedChunks ? '模型返回内容被截断，未能解析出题目' : '模型没有识别出任何题目');
           return result;
         } catch (error) {
           if (recognitionController?.signal.aborted || error?.message === '识别已取消') throw error;
@@ -2527,7 +2694,7 @@
           } else {
             showToast('AI识别失败，已自动切换本地规则识别','error');
           }
-          return normalizeParsedQuestions(parseQuestionsFromTextV2(text));
+          return localParseWithKey(text, key);
         }
       }
 
@@ -2541,7 +2708,7 @@
           { role: 'system', content: RECOGNITION_SYSTEM_PROMPT },
           { role: 'user', content: '请提取以下文本中的所有题目：\n\n' + text }
         ];
-        const mkBody = stream => JSON.stringify({ model: cfg.model, messages, temperature: 0.1, stream });
+        const mkBody = stream => JSON.stringify({ model: cfg.model, messages, temperature: 0.1, max_tokens: cfg.maxTokens || 8000, stream });
         let streamedThinkLen = 0;
         let receivedAny = false;
         try {
@@ -2613,23 +2780,65 @@
       }
 
       // ========== V2：本地规则识别（增强版） ==========
-      function splitBlocksV2(text) {
-        const matches = [];
+      // 题型小标题 → 题型；同一份卷子里题号会在每个大题下重新从 1 开始，
+      // 不带上下文时「（）」结尾的判断题会被误判成填空，所以切块时要把所属大题一起带上。
+      function sectionKindOfHeader(line) {
+        const t = String(line || '').trim();
+        if (!/^[（(]?[一二三四五六七八九十]{1,3}[）)]?\s*[、.．]/.test(t)) return null;
+        if (/单项选择|单选/.test(t)) return 'single';
+        if (/多项选择|不定项|多选/.test(t)) return 'multi';
+        if (/判断|是非/.test(t)) return 'judge';
+        if (/填空/.test(t)) return 'fill';
+        if (/简答|问答|论述|名词解释|综合题|计算题|案例分析/.test(t)) return 'short';
+        return null;
+      }
+      function sectionHeaders(text) {
+        const heads = [];
+        const re = /^[ \t]*([（(]?[一二三四五六七八九十]{1,3}[）)]?\s*[、.．][^\n]{0,60})$/gm;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const kind = sectionKindOfHeader(m[1]);
+          if (kind) heads.push({ index: m.index, kind });
+        }
+        return heads;
+      }
+      function splitBlockObjectsV2(text) {
+        const src = String(text || '');
+        const heads = sectionHeaders(src);
+        const marks = [];
         // OCR 经常把上一题的最后一行选项和下一题的题号粘在同一行，所以题号后面跟空格/右括号也要能切块
         const regex = /(?:^|\n|[\s）)】》])\s*(\d{1,3})[、．.)）]\s*/gm;
         let m;
-        while ((m = regex.exec(text)) !== null) {
+        while ((m = regex.exec(src)) !== null) {
           const pos = m.index;
-          if (!matches.length || pos - matches[matches.length - 1].index > 5) matches.push({ index: pos });
+          if (!marks.length || pos - marks[marks.length - 1] > 5) marks.push(pos);
         }
+        const cuts = [];
+        for (const h of heads) cuts.push({ pos: h.index, header: true });
+        for (const pos of marks) cuts.push({ pos, header: false });
+        cuts.sort((a, b) => a.pos - b.pos || (a.header ? -1 : 1));
         const blocks = [];
-        for (let i = 0; i < matches.length; i++) {
-          const start = matches[i].index;
-          const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
-          blocks.push(text.slice(start, end).trim());
+        for (let i = 0; i < cuts.length; i++) {
+          // 大题标题本身不是题目，但它是一个硬边界：不切的话会粘到上一题最后一个选项后面
+          if (cuts[i].header) continue;
+          const start = cuts[i].pos;
+          const end = i + 1 < cuts.length ? cuts[i + 1].pos : src.length;
+          // 题号前可能残留上一题行尾的「）」「】」或者空白，切块后要剥掉，
+          // 否则题干开头会带一个孤零零的右括号（下一块同理会被截掉对应的左括号）。
+          const body = src.slice(start, end).trim()
+            .replace(/^[\s）)】》〉]+/, '')
+            .replace(/[\s（(【《〈]+$/, '')
+            .trim();
+          if (!body) continue;
+          let section = null;
+          for (const h of heads) { if (h.index <= start) section = h.kind; else break; }
+          blocks.push({ text: body, section });
         }
-        if (!blocks.length && text.trim()) blocks.push(text.trim());
+        if (!blocks.length && src.trim()) blocks.push({ text: src.trim(), section: null });
         return blocks;
+      }
+      function splitBlocksV2(text) {
+        return splitBlockObjectsV2(text).map(b => b.text);
       }
       function extractOptionsV2(trimmed) {
         // 兼容「（A）(A) A、 A. A)」以及 OCR 把选项并进同一行的情况；
@@ -2702,8 +2911,18 @@
         q = q.replace(/[【\[]\s*填空题?\s*[】\]]?/g, ' ');
         return cleanQuestionText(q);
       }
-      function identifyBlockV2(block) {
-        const trimmed = block.trim();
+      // 判断题题干尾部常带一个空的「（）」，去掉才不会把判断答成填空
+      function cleanJudgeQuestionV2(trimmed) {
+        let q = trimmed
+          .replace(/(?:标准答案|参考答案|答案)\s*[：:]\s*[^\n]*/gi, '')
+          .replace(/(?:^|\n)\s*\d{1,3}[、．.)）]\s*/, ' ')
+          .replace(/[【\[]\s*判断题?\s*[】\]]?/g, ' ');
+        q = q.replace(/[（(]\s*(?:√|×|✓|✗|正确|错误|对|错)?\s*[）)]\s*$/g, '').trim();
+        return cleanQuestionText(q);
+      }
+      function identifyBlockV2(block, section) {
+        const sec = section || null;
+        const trimmed = String(block || '').trim();
         if (!trimmed || trimmed.length < 3) return null;
         const options = extractOptionsV2(trimmed);
         const hasLetterOptions = options.length >= 2;
@@ -2716,6 +2935,29 @@
         const explicitJudge = /判断题|判断对错|是非题/.test(trimmed);
         const isFill = (/填空|___|____|（\s*）|\(\s*\)|【\s*】|[（(【][^（）()【】]{1,40}[）)】]/.test(trimmed)) && !hasLetterOptions;
         const isShort = /简答|问答|论述|名词解释/.test(trimmed) && !hasLetterOptions;
+        // 大题标题已经说明题型时（同一份卷子里题号每个大题都从 1 重新开始），
+        // 直接按大题走，避免「（）结尾 → 填空」这类误判。
+        if (sec === 'judge') {
+          return { type: 'judge', data: { q: cleanJudgeQuestionV2(trimmed), ans: judgeAns } };
+        }
+        if (sec === 'short') {
+          const sq = trimmed
+            .replace(/(?:标准答案|参考答案|答案|答)\s*[：:]\s*[\s\S]*$/i, '')
+            .replace(/(?:^|\n)\s*\d{1,3}[、．.)）]\s*/, ' ');
+          return { type: 'short', data: { q: cleanQuestionText(sq), a: shortAns || '' } };
+        }
+        if (sec === 'single' || sec === 'multi') {
+          if (!hasLetterOptions) {
+            return { type: sec, data: { q: cleanChoiceQuestionV2(trimmed), opts: [], ans: null } };
+          }
+          const idxs = answerIndices.length ? answerIndices : null;
+          if (sec === 'multi') return { type: 'multi', data: { q: cleanChoiceQuestionV2(trimmed), opts: options, ans: idxs } };
+          return { type: 'single', data: { q: cleanChoiceQuestionV2(trimmed), opts: options, ans: idxs ? idxs[0] : null } };
+        }
+        if (sec === 'fill') {
+          const a = fillAns || null;
+          return { type: 'fill', data: { q: cleanFillQuestionV2(trimmed, a), ans: a } };
+        }
         if (explicitJudge || (judgeAns !== null && !hasLetterOptions && !explicitMulti && !isFill)) {
           return { type: 'judge', data: { q: cleanChoiceQuestionV2(trimmed), ans: judgeAns } };
         }
@@ -2736,11 +2978,176 @@
       }
       function parseQuestionsFromTextV2(text) {
         const result = { single:[], multi:[], judge:[], fill:[], short:[] };
-        for (const block of splitBlocksV2(text)) {
-          const qObj = identifyBlockV2(block);
+        for (const block of splitBlockObjectsV2(text)) {
+          const qObj = identifyBlockV2(block.text, block.section);
           if (qObj) result[qObj.type].push(qObj.data);
         }
         return dedupeParsedQuestions(normalizeParsedQuestions(result));
+      }
+
+      // ========== 文本清洗：去页码 / 拆粘连选项 / 跨行合并 / 答案表合并 ==========
+      // 扫描版或 WPS 导出的 PDF 里，选项经常挤在一行且没有空格（「A.1B.2C.4D.不限」），
+      // 题号也可能和上一题的行尾粘在一起；这里先做一轮结构修复，再交给解析器。
+      function isBarePageNumber(line) {
+        return /^\s*[-—–]?\s*\d{1,3}\s*[-—–]?\s*$/.test(line);
+      }
+      function lineEndsComplete(line) {
+        const t = String(line || '').trimEnd();
+        if (!t) return true;
+        if (/[。！？；：!?;:]$/.test(t)) return true;
+        if (/[）)】」』”"]$/.test(t)) return true;
+        return false;
+      }
+      function splitGluedOptions(line) {
+        const s = String(line || '');
+        const cuts = [];
+        let wanted = null;
+        const re = /([A-H])\s*[.、．)）:：]/g;
+        let m;
+        // 只按字母严格递增认切点；允许从任意字母起切（跨行回来的一行可能只剩「C.…D.…」），
+        // 至少要切出 2 段才动手，纯题干里偶尔出现的「B.」不会被误拆。
+        while ((m = re.exec(s)) !== null) {
+          const letter = m[1].charCodeAt(0) - 65;
+          if (wanted === null) { wanted = letter; cuts.push(m.index); continue; }
+          if (letter !== wanted + 1) continue;
+          cuts.push(m.index);
+          wanted = letter;
+        }
+        if (cuts.length < 2) return [s];
+        const out = [];
+        if (cuts[0] > 0) {
+          const head = s.slice(0, cuts[0]).trim();
+          if (head) out.push(head);
+        }
+        for (let i = 0; i < cuts.length; i++) {
+          const end = i + 1 < cuts.length ? cuts[i + 1] : s.length;
+          const piece = s.slice(cuts[i], end).trim();
+          if (piece) out.push(piece);
+        }
+        return out;
+      }
+      function normalizeSourceText(raw) {
+        const text = String(raw || '')
+          .replace(/\r\n?/g, '\n')
+          .replace(/[\u00a0\u3000\t]/g, ' ')
+          .replace(/[ ]{2,}/g, ' ');
+        const pieces = [];
+        for (const rawLine of text.split('\n')) {
+          const line = rawLine.trim();
+          if (!line) { pieces.push({ blank: true }); continue; }
+          if (isBarePageNumber(line)) continue;
+          pieces.push({ text: line });
+        }
+        const out = [];
+        for (const p of pieces) {
+          if (p.blank) { out.push(''); continue; }
+          const t = p.text;
+          const prevIdx = out.length - 1;
+          const prev = prevIdx >= 0 ? out[prevIdx] : '';
+          const startsNew = /^\d{1,3}\s*[、．.)）]/.test(t)
+            || /^[A-H]\s*[.、．)）:：]/.test(t)
+            || /^[（(]?[一二三四五六七八九十]{1,3}[）)]?\s*[、.．]/.test(t)
+            || /^(?:参考答案|答案与解析|参考答案与解析)\s*$/.test(t);
+          const isBlankMarker = /^[（(【]\s*[）)】]$/.test(t) || /^_{2,}$/.test(t);
+          if (prev && !startsNew && (!lineEndsComplete(prev) || isBlankMarker)) {
+            out[prevIdx] = prev + t;
+          } else {
+            out.push(t);
+          }
+        }
+        // 拆粘连选项要放在「跨行合并」之后：PDF 换行常把「C.…运到 / 期限终了次日D.…」
+        // 拆成两行，先合并成一条逻辑行，才能按 A→B→C→D 认出 D 的位置。
+        const finalLines = [];
+        for (const line of out) {
+          if (!line) { finalLines.push(''); continue; }
+          for (const part of splitGluedOptions(line)) finalLines.push(part);
+        }
+        return finalLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      }
+      function parseJudgeToken(token) {
+        const t = String(token || '').trim();
+        if (/^(√|✓|对|正确|T|t)$/.test(t)) return true;
+        if (/^(×|✗|X|x|错|错误|F|f)$/.test(t)) return false;
+        return null;
+      }
+      function splitAnswerKeySection(text) {
+        const src = String(text || '');
+        const m = src.search(/(?:^|\n)\s*(?:参考答案|答案与解析|参考答案与解析)\s*(?:\n|$)/);
+        if (m < 0) return { text: src, keyText: '' };
+        return { text: src.slice(0, m), keyText: src.slice(m) };
+      }
+      function parseAnswerKey(keyText) {
+        const key = { single: {}, multi: {}, judge: {}, short: {} };
+        if (!keyText) return key;
+        const heads = sectionHeaders(keyText);
+        for (let i = 0; i < heads.length; i++) {
+          const start = heads[i].index;
+          const end = i + 1 < heads.length ? heads[i + 1].index : keyText.length;
+          const body = keyText.slice(start, end);
+          const kind = heads[i].kind;
+          if (kind === 'single' || kind === 'multi') {
+            const re = /(\d{1,3})\s*[.、．)）]\s*([A-H]{1,6})(?![A-Za-z])/g;
+            let m;
+            while ((m = re.exec(body)) !== null) {
+              const n = parseInt(m[1], 10);
+              const idx = m[2].toUpperCase().split('').map(c => c.charCodeAt(0) - 65);
+              if (kind === 'single') key.single[n] = idx;
+              else key.multi[n] = idx;
+            }
+          } else if (kind === 'judge') {
+            const re = /(\d{1,3})\s*[.、．)）]\s*(√|×|✓|✗|对|错|正确|错误|T|F)(?![A-Za-z])/gi;
+            let m;
+            while ((m = re.exec(body)) !== null) key.judge[parseInt(m[1], 10)] = parseJudgeToken(m[2]);
+          } else if (kind === 'short') {
+            const re = /(?:^|\n)\s*(\d{1,3})\s*[.、．)）]\s*([\s\S]*?)(?=\n\s*\d{1,3}\s*[.、．)）]|$)/g;
+            let m;
+            while ((m = re.exec(body)) !== null) {
+              const n = parseInt(m[1], 10);
+              const a = m[2].replace(/\s*\n\s*/g, '').trim();
+              if (a) key.short[n] = a;
+            }
+          }
+        }
+        return key;
+      }
+      function applyAnswerKey(parsed, key) {
+        if (!parsed || !key) return 0;
+        let filled = 0;
+        const assign = (list, table, mapOne) => {
+          list.forEach((q, i) => {
+            const v = table[i + 1];
+            if (v === undefined || v === null) return;
+            if (mapOne) mapOne(q, v, () => filled++);
+          });
+        };
+        assign(parsed.single, key.single, (q, idx, hit) => {
+          const i = idx[0];
+          if (Number.isInteger(i) && i >= 0 && i < (q.opts || []).length) { q.ans = i; hit(); }
+        });
+        assign(parsed.multi, key.multi, (q, idx, hit) => {
+          const len = (q.opts || []).length;
+          if (idx.length && idx.every(i => Number.isInteger(i) && i >= 0 && i < len)) { q.ans = idx.slice(); hit(); }
+        });
+        assign(parsed.judge, key.judge, (q, v, hit) => {
+          if (typeof v === 'boolean') { q.ans = v; hit(); }
+        });
+        assign(parsed.short, key.short, (q, v, hit) => {
+          if (!String(q.a || '').trim() && v) { q.a = v; hit(); }
+        });
+        // 答案表按「题型内序号」对齐，题量对不上说明中间漏题了，答案会错位——提示一下别盲信
+        const expect = type => Object.keys(key[type] || {}).length;
+        const misaligned = ['single','multi','judge'].some(type => {
+          const want = expect(type);
+          const got = (parsed[type] || []).length;
+          return want > 0 && got !== want;
+        });
+        window._answerKeyMisaligned = misaligned;
+        return filled;
+      }
+      function prepareRecognitionText(raw) {
+        const normalized = normalizeSourceText(raw);
+        const { text, keyText } = splitAnswerKeySection(normalized);
+        return { text: text.trim(), keyText, key: parseAnswerKey(keyText) };
       }
 
       // ========== 文件文本提取 ==========
@@ -2804,20 +3211,59 @@
           reader.readAsArrayBuffer(file);
         });
       }
+      // pdf.js 给的是逐字形条目（WPS 导出的卷子每个字一个 Tj + TD），直接 join(' ') 会得到
+      // 「1 . 新 生 凭 录 取 …」「A . 1 B . 2」，题号和选项全部认不出来。
+      // 所以按坐标重排：同一 y 归一行（容差半个字高），行内按 x 排序拼接；
+      // 只有字距超过 1.15 个字宽（真正的一个空格）时才补空格，避免把选项字母和值拆开。
+      function rebuildPageText(items) {
+        const lines = [];
+        for (const it of items) {
+          if (!it || typeof it.str !== 'string' || !it.str.trim()) continue;
+          const tf = it.transform || [1, 0, 0, 1, 0, 0];
+          const x = tf[4];
+          const y = tf[5];
+          const h = Math.abs(it.height || tf[3] || 10);
+          const tol = Math.max(1.6, h * 0.45);
+          let hit = null;
+          for (const ln of lines) {
+            if (Math.abs(ln.y - y) <= tol) { hit = ln; break; }
+          }
+          if (!hit) { hit = { y, items: [] }; lines.push(hit); }
+          hit.items.push({ x, w: it.width || 0, str: it.str });
+        }
+        lines.sort((a, b) => b.y - a.y);
+        return lines.map(ln => {
+          ln.items.sort((a, b) => a.x - b.x);
+          let out = '';
+          let endX = null;
+          let prevW = 0;
+          for (const g of ln.items) {
+            if (endX !== null) {
+              const gap = g.x - endX;
+              if (gap > Math.max(4, prevW * 1.15) && !/\s$/.test(out)) out += ' ';
+            }
+            out += g.str;
+            endX = g.x + (g.w || 0);
+            prevW = g.w || prevW;
+          }
+          return out.trimEnd();
+        }).join('\n');
+      }
       async function extractPdfTextLayer(file) {
         await ensureLibrary('pdf');
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const pdf = await pdfjsLib.getDocument({ data: await readFileBuffer(file) }).promise;
         if (pdf.numPages > 100) throw new Error('PDF 超过 100 页，请拆分后再识别');
-        let text = '';
+        const pages = [];
         for (let i=1; i<=pdf.numPages; i++) {
           throwIfRecognitionCancelled();
           const page = await pdf.getPage(i);
           const content = await page.getTextContent();
           throwIfRecognitionCancelled();
-          text += content.items.map(it => it.str).join(' ') + '\n';
+          const pageText = rebuildPageText(content.items);
+          if (pageText.trim()) pages.push(pageText);
         }
-        return text;
+        return pages.join('\n');
       }
       // 双栏检测：只统计「横跨整幅的长行」上的墨，这样页眉/页脚/水印不会污染栏间空白的判断；
       // 再在中间 1/3 找最空的一列（不是找最长空段——个别残墨会把空段切断），两侧都确实有字才切。
@@ -2993,37 +3439,54 @@
         if (!total) { showToast('没有可导入的有效题目，请检查识别结果','error'); return; }
         const pending = ['single','multi','judge','fill','short'].reduce((sum,type) => sum + normalized[type].filter(q => questionNeedsReview(type,q)).length, 0);
         if (pending) {
-          showToast(`${pending} 道题答案待核对，请先在详情中补全后再导入`,'error');
-          window._showDetailPreview?.();
-          return;
+          // 练习引擎本来就过滤掉 answer 缺失的题（app.js 的 items.filter(q => !questionNeedsReview(...))），
+          // 这里再拦一道只会让整份卷子导不进来，所以改成「照导，练习时自动跳过」。
+          showToast(`${pending} 道题答案待核对，已一并导入，练习时会自动跳过`,'error');
+          window._pendingImportNote = pending;
         }
         const nameInput = document.getElementById('subjectNameInput');
         const select = document.getElementById('existingSubjectSelect');
         const targetId = select?.value;
         const customName = nameInput?.value?.trim();
-        let skipped = 0;
         const subjects = Object.assign(Object.create(null), appState.subjects);
-        let message;
-        if (targetId && appState.subjects[targetId]) {
-          const sub = { ...appState.subjects[targetId], questions: { ...appState.subjects[targetId].questions } };
-          subjects[targetId] = sub;
-          for (let type of ['single','multi','judge','fill','short']) {
+        // 合并进已有题库（同名/手选都走这里），返回跳过的重复题数
+        const mergeInto = (id) => {
+          const sub = { ...appState.subjects[id], questions: { ...appState.subjects[id].questions } };
+          subjects[id] = sub;
+          let dup = 0;
+          for (const type of ['single','multi','judge','fill','short']) {
             sub.questions[type] = [...(sub.questions[type] || [])];
             const existing = new Set(sub.questions[type].map(q => String(q.q || '').trim()));
             const fresh = normalized[type].filter(q => !existing.has(String(q.q || '').trim()));
-            skipped += normalized[type].length - fresh.length;
+            dup += normalized[type].length - fresh.length;
             sub.questions[type].push(...fresh);
           }
-          message = `已导入 ${total - skipped} 题到「${sub.name}」${skipped ? `，跳过重复 ${skipped} 题` : ''}`;
+          return dup;
+        };
+        let message = '';
+        if (targetId && appState.subjects[targetId]) {
+          const skipped = mergeInto(targetId);
+          message = `已导入 ${total - skipped} 题到「${subjects[targetId].name}」${skipped ? `，跳过重复 ${skipped} 题` : ''}`;
         } else {
-          let newId = createSubjectId();
-          while (subjects[newId]) newId = createSubjectId();
-          subjects[newId] = {
-            name: customName || `上传题库 ${new Date().toLocaleDateString('zh-CN')}`,
-            createdAt: new Date().toISOString().split('T')[0],
-            questions: { single: normalized.single, multi: normalized.multi, judge: normalized.judge, fill: normalized.fill, short: normalized.short }
-          };
-          message = `已创建题库「${subjects[newId].name}」，共 ${total} 题`;
+          const finalName = customName || `上传题库 ${new Date().toLocaleDateString('zh-CN')}`;
+          const sameId = Object.keys(appState.subjects).find(id => appState.subjects[id].name === finalName);
+          if (sameId) {
+            const merge = confirm(`已存在同名题库「${finalName}」。\n\n确定：合并进去（重复题自动跳过）\n取消：再新建一份同名题库`);
+            if (merge) {
+              const skipped = mergeInto(sameId);
+              message = `已合并到「${subjects[sameId].name}」，导入 ${total - skipped} 题${skipped ? `，跳过重复 ${skipped} 题` : ''}`;
+            }
+          }
+          if (!message) {
+            let newId = createSubjectId();
+            while (subjects[newId]) newId = createSubjectId();
+            subjects[newId] = {
+              name: finalName,
+              createdAt: new Date().toISOString().split('T')[0],
+              questions: { single: normalized.single, multi: normalized.multi, judge: normalized.judge, fill: normalized.fill, short: normalized.short }
+            };
+            message = `已创建题库「${finalName}」，共 ${total} 题`;
+          }
         }
         if (!saveData({ subjects, wrongBook: appState.wrongBook, stats: appState.stats })) return;
         appState.subjects = subjects;
@@ -3076,6 +3539,38 @@
         }
       });
 
+      // ================= 移动端左右滑动切题 =================
+      (() => {
+        let sx = 0, sy = 0, st = 0, tracking = false, locked = false;
+        const NO_SWIPE = 'input, textarea, select, [contenteditable="true"], .modal-panel, .upload-zone, #jumpBar, .exam-bar-row, [data-noswipe]';
+        const canSwipe = () => appState.currentView === 'exam'
+          && ((document.getElementById('modalRoot') || {}).style || {}).display === 'none';
+        document.addEventListener('touchstart', e => {
+          tracking = false; locked = false;
+          if (!canSwipe() || e.touches.length !== 1) return;
+          const t = e.target;
+          if (t && t.closest && t.closest(NO_SWIPE)) { locked = true; return; }
+          sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+          tracking = true;
+        }, { passive: true });
+        document.addEventListener('touchmove', e => {
+          if (!tracking || e.touches.length !== 1) return;
+          // 竖向滚动/捏合时放弃本次滑动判定，避免翻页误触
+          if (Math.abs(e.touches[0].clientY - sy) > 60) tracking = false;
+        }, { passive: true });
+        document.addEventListener('touchend', e => {
+          if (!tracking || locked) { tracking = false; return; }
+          tracking = false;
+          const t = e.changedTouches && e.changedTouches[0];
+          if (!t) return;
+          const dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+          if (dt > 900) return;
+          if (Math.abs(dx) < 56) return;
+          if (Math.abs(dy) > Math.abs(dx) * 0.7) return;
+          if (dx < 0) window._nextQuestion && window._nextQuestion();
+          else window._prevQuestion && window._prevQuestion();
+        }, { passive: true });
+      })();
       document.addEventListener('click', e => {
         const panel = document.getElementById('aiModelList');
         if (panel && panel.style.display !== 'none' && !e.target.closest('.select-wrap')) {
