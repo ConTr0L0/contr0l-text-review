@@ -97,22 +97,11 @@ app.js                    全部逻辑（识别、判分、统计、备份）
 build-single-file.mjs     生成单文件版：把 CSS/JS 内联进 index.html
 期末复习-单文件版.html      离线可用的单文件版本（构建产物）
 CHANGELOG.md              更新日志
+项目说明.md                实现说明与版本备注
 screenshots/              README 截图
-test-*.mjs                自动化测试（CDP 驱动 Chrome，无需额外依赖）
-项目说明.md                实现说明、版本备注、测试记录
 ```
 
-跑测试（需要本机有 Chrome）：
-
-```bash
-node test-smoke-stress.mjs    # 冒烟 + 压力 + 极端压力，48 项
-node test-group-custom.mjs    # 分组顺下去 + 自选题目，29 项
-node test-mobile.mjs          # 320–430px、横屏、横扫，50 项
-node test-answercard.mjs      # 答题卡，13 项
-node test-resume-pill.mjs     # 首页续做按钮，10 项
-node test-fresh-flow.mjs      # 空库冷启动全流程，10 项
-node test-ai-protocols.mjs    # AI 协议与请求构造，17 项
-```
+自检脚本（冒烟、压力、移动端、AI 协议）只在本地跑，不随仓库发布。
 
 ## 部署
 
