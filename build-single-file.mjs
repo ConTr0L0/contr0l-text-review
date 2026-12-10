@@ -11,7 +11,7 @@ const css = read('styles.css');
 const js = read('app.js');
 let html = read('index.html');
 
-const banner = '<!-- 期末复习系统 · v1.6.0 | 单文件版（内联 CSS/JS，可直接双击打开） -->';
+const banner = '<!-- 期末复习系统 · v1.3.4 | 单文件版（内联 CSS/JS，可直接双击打开） -->';
 html = html.replace(/^<!--[\s\S]*?-->\r?\n/, banner + '\n');
 
 const linkTag = '  <link rel="stylesheet" href="styles.css">';

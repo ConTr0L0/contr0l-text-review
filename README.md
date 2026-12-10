@@ -4,7 +4,7 @@
 
 **在线使用：<https://contr0l-text-review.netlify.app/>**
 
-![version](https://img.shields.io/badge/version-v1.6.0-blue)
+![version](https://img.shields.io/badge/version-v1.3.4-blue)
 ![build](https://img.shields.io/badge/build-none-brightgreen)
 ![backend](https://img.shields.io/badge/backend-none-lightgrey)
 ![offline](https://img.shields.io/badge/single--file-offline-success)
