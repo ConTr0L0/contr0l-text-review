@@ -1,6 +1,9 @@
     (() => {
-      const APP_VERSION = '1.3.3';
+      const APP_VERSION = '1.6.0';
       const STORAGE_KEY = 'final_review_system_data_v141';
+      const SESSION_KEY = 'final_review_session_v1';
+      // 顺序分组练习的游标：记住每个题库每类「下一组从第几题开始」
+      const GROUP_KEY = 'final_review_group_v1';
       const DARK_KEY = 'final_review_dark_mode';
       const MOTION_KEY = 'final_review_motion';
       const API_KEY_STORAGE = 'deepseek_api_key';
@@ -28,11 +31,18 @@
         { id:'siliconflow', name:'硅基流动', baseUrl:'https://api.siliconflow.cn/v1', models:['deepseek-ai/DeepSeek-V3','deepseek-ai/DeepSeek-R1','Qwen/Qwen3-32B'], displayName:'SiliconFlow', color:'#6E29F6', registerUrl:'https://cloud.siliconflow.cn' },
         { id:'baidu', name:'百度千帆 · 文心', baseUrl:'https://qianfan.baidubce.com/v2', models:['ernie-4.0-8k','ernie-3.5-8k'], displayName:'文心一言', color:'#2932E1', registerUrl:'https://console.bce.baidu.com/qianfan/overview' },
         { id:'openai', name:'OpenAI', baseUrl:'https://api.openai.com/v1', models:['gpt-4o','gpt-4o-mini'], displayName:'GPT', color:'#10A37F', registerUrl:'https://platform.openai.com' },
+        { id:'gemini', name:'Google Gemini', baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai', models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash'], displayName:'Gemini', color:'#4285F4', registerUrl:'https://aistudio.google.com/apikey' },
+        { id:'anthropic', name:'Anthropic Claude', baseUrl:'https://api.anthropic.com/v1', models:['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-1'], displayName:'Claude', color:'#D97757', registerUrl:'https://console.anthropic.com', protocol:'anthropic' },
+        { id:'minimax', name:'MiniMax', baseUrl:'https://api.minimaxi.com/v1', models:['MiniMax-M2','abab6.5s-chat'], displayName:'MiniMax', color:'#FF5A36', registerUrl:'https://platform.minimaxi.com' },
+        { id:'mimo', name:'小米 MiMo', baseUrl:'https://api.xiaomimimo.com/v1', models:['mimo-v2.6-flash','mimo-v2.6-pro','mimo-v2.5'], displayName:'MiMo', color:'#FF6900', registerUrl:'https://mimo.mi.com' },
         { id:'openrouter', name:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', models:['openai/gpt-4o','anthropic/claude-sonnet-4','google/gemini-2.5-flash'], displayName:'OpenRouter', color:'#8359E3', registerUrl:'https://openrouter.ai' },
         { id:'custom', name:'自定义供应商', baseUrl:'', models:[], displayName:'', color:'#86868B', registerUrl:'' },
       ];
 
       const CHANGELOG = [
+        { date:'2026.12.10', version:'v1.6.0', content:'顺序练习改成「分组顺下去」：选 5/10/20 题时按题库顺序分组，从上次结束处继续、走完一圈回环，交卷后追问「下一组 / 重做这一组」，不再每次都抽到同一批题；分组游标单独存本地，中途退出也不丢。新增「自选题目」：在作答方式里自己勾题（支持搜索、全选、清空），只练勾选的那几道，交卷后可重做这批或重新选；自选面板沿用答题卡的题号网格：按题型分组、组标题显示题数、题号为圆形按钮，选中后填充强调色；100+ 题时只在网格内滚动、底部按钮常驻，不会因为铺开全部题干而翻很久，题干片段放在悬停提示里。' },
+        { date:'2026.12.10', version:'v1.5.0', content:'新增两种接入协议与四家供应商：请求层支持 Anthropic Messages 协议（x-api-key + anthropic-version，system 独立字段，SSE 的 text_delta/thinking_delta 解析，自动补 /v1/messages），OpenAI 兼容协议保持不变；新增 Google Gemini（官方 OpenAI 兼容端点）、Anthropic Claude（Claude 协议）、MiniMax、小米 MiMo 四个预设，均配官方矢量图标；「获取供应商可用模型」按协议切换鉴权头与 /models 地址，API 地址标签随供应商显示当前协议。' },
+    { date:'2026.12.10', version:'v1.4.0', content:'练习页新增「答题卡」：按题型分组列出全部题号，答对绿、答错红、待自评橙、当前题描边，点题号直接跳题，顶部可一键清空本次记录或交卷看成绩；新增断点续做，作答进度（含停在第几题、已答对错、作答内容）自动存本地，中途退出后首页「继续练习」与题库页「继续上次练习」都能接着做，交卷或清空后自动清除进度。AI 供应商图标统一为官方矢量标记（通义 Qwen、Kimi、字节跳动、腾讯混元、百度熊掌、OpenAI、OpenRouter），无公开矢量的智谱 GLM 与硅基流动改用品牌字母徽标，不再出现渲染成短横线的错图。' },
         { date:'2026.12.01', version:'v1.3.3', content:'识题与题库管理全面整理：文档与 PDF 的文本层按坐标重建，自动修复排版换行、选项粘连与页码干扰，末尾参考答案自动回填题目；练习覆盖单选、多选、判断、填空、简答与综合题，含错题重练、综合测试与正确率统计；题库支持重命名、同名合并去重、待补答案筛选与就地补改答案；练习与综合测试可选本次题量；识别支持多家 AI 供应商与自定义兼容地址，并有本地规则识别兜底；界面提供深色模式、三档动效与移动端安全区适配。' },
         { date:'2026.09.23', version:'v1.3.2', content:'首页首屏重构：新增长程莫比乌斯环带 3D 滚动揭示，联动旋转、放大、蓝色转白、白块扩展与灰化；标题保留单一可见展示，副标题更新为“Simply Lovely”；柔化首页控件反馈，并调整题库与学习轨迹区域位置。' },
         { date:'2026.09.18', version:'v1.3.1', content:'移动端专项适配：补齐刘海屏/底部 Home 条安全区（viewport-fit=cover + safe-area-inset），底部题号提示不再被遮挡；练习页顶栏窄屏改为横向滑动不再换行、跳题条独占一行且圆点加大到 32px；触屏去掉双击缩放与点击延迟，键盘快捷键提示仅在非触屏显示，输入框字号提到 16px（iOS 聚焦不再自动放大页面）；长公式/长单词自动换行不再撑破卡片；窄屏关闭大面积固定背景、粘顶栏玻璃模糊降档、切题位移幅度减半，滚动与切题更跟手。' },
@@ -59,7 +69,7 @@
         userAnswers: {}, answeredSet: {}, multiTempSelections: [],
         subjects: {}, wrongBook: {}, stats: [], darkMode: false, motion: true,
         examStartTime: null, lastResult: null,
-        _sessionStartMode: 'order', _lastAnswerMode: 'order',
+        _sessionStartMode: 'order', _lastAnswerMode: 'order', _group: null, _custom: null,
         motionLevel: 'full', navStack: ['home'], scrollMemo: {}, _navDirection: 'forward', _suppressStack: false, _suppressViewTransition: false,
         _subjectPickerAction: 'open', _subjectPickerIndex: 0, _homeSubjectIndex: 0,
         apiKey: localStorage.getItem(API_KEY_STORAGE) || '',
@@ -178,6 +188,7 @@
           motion: '<path d="M3.5 12h3l2.5-7 4 14 2.5-7h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
           refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
           doc: '<path d="M6 2.5h7l5 5V21H6V2.5zM13 2.5V8h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+          check: '<path d="M4.5 12.5l5 5 10-10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
         };
         return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">${p[name] || ''}</svg>`;
       }
@@ -189,24 +200,32 @@
         switch (p.id) {
           case 'deepseek': // 官方鲸鱼
             return svgOpen() + `<path fill="#4D6BFE" fill-rule="evenodd" d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"/></svg>`;
-          case 'doubao': // 官方三色豆
-            return svgOpen() + `<path fill="#1E37FC" d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z"/><path fill="#37E1BE" d="M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z"/><path fill="#A569FF" d="M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z"/><path fill="#1E37FC" d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z"/></svg>`;
-          case 'baidu': // 官方熊掌
+          case 'doubao': // 字节跳动官方标记
+            return svgOpen() + `<path fill="#1E37FC" fill-rule="evenodd" d="M19.8772 1.4685L24 2.5326v18.9426l-4.1228 1.0563V1.4685zm-13.3481 9.428l4.115 1.0641v8.9786l-4.115 1.0642v-11.107zM0 2.572l4.115 1.0642v16.7354L0 21.428V2.572zm17.4553 5.6205v11.107l-4.1228-1.0642V9.2568l4.1228-1.0642z"/></svg>`;
+          case 'baidu': // 百度官方熊掌标记
             return svgOpen() + `<path fill="#2932E1" fill-rule="evenodd" d="M9.154 0C7.71 0 6.54 1.658 6.54 3.707c0 2.051 1.171 3.71 2.615 3.71 1.446 0 2.614-1.659 2.614-3.71C11.768 1.658 10.6 0 9.154 0zm7.025.594C14.86.58 13.347 2.589 13.2 3.927c-.187 1.745.25 3.487 2.179 3.735 1.933.25 3.175-1.806 3.422-3.364.252-1.555-.995-3.364-2.362-3.674a1.218 1.218 0 0 0-.261-.03zM3.582 5.535a2.811 2.811 0 0 0-.156.008c-2.118.19-2.428 3.24-2.428 3.24-.287 1.41.686 4.425 3.297 3.864 2.617-.561 2.262-3.68 2.183-4.362-.125-1.018-1.292-2.773-2.896-2.75zm16.534 1.753c-2.308 0-2.617 2.119-2.617 3.616 0 1.43.121 3.425 2.988 3.362 2.867-.063 2.553-3.238 2.553-3.988 0-.745-.62-2.99-2.924-2.99zm-8.264 2.478c-1.424.014-2.708.925-3.323 1.947-1.118 1.868-2.863 3.05-3.112 3.363-.25.309-3.61 2.116-2.864 5.42.746 3.301 3.365 3.237 3.365 3.237s1.93.19 4.171-.31c2.24-.495 4.17.123 4.17.123s5.233 1.748 6.665-1.616c1.43-3.364-.808-5.109-.808-5.109s-2.99-2.306-4.736-4.798c-1.072-1.665-2.348-2.268-3.528-2.257zm-2.234 3.84l1.542.024v8.197H7.758c-1.47-.291-2.055-1.292-2.13-1.462-.072-.173-.488-.976-.268-2.343.635-2.049 2.447-2.196 2.447-2.196h1.81zm3.964 2.39v3.881c.096.413.612.488.612.488h1.614v-4.343h1.689v5.782h-3.915c-1.517-.39-1.59-1.465-1.59-1.465v-4.317zm-5.458 1.147c-.66.197-.978.708-1.05.928-.076.22-.247.78-.1 1.269.294 1.095 1.248 1.144 1.248 1.144h1.37v-3.34z"/></svg>`;
           case 'openai':
             return svgOpen() + `<path fill="#10A37F" fill-rule="evenodd" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0.7427 7.0966 5.98 5.98 0 0 0.511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>`;
           case 'openrouter':
             return svgOpen() + `<path fill="#8359E3" fill-rule="evenodd" d="M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z"/></svg>`;
-          case 'dashscope': // 通义千问
-            return svgOpen() + `<path fill="#6336E7" fill-rule="evenodd" d="M12.604 1.34c.393.69.784 1.382 1.174 2.075a.18.18 0 00.157.091h5.552c.174 0.322.11.446.327l1.454 2.57c.19.337.24.478.024.837-.26.43-.513.864-.76 1.3l-.367.658c-.106.196-.223.28-.04.512l2.652 4.637c.172.301.111.494-.043.77-.437.785-.882 1.564-1.335 2.34-.159.272-.352.375-.68.37-.777-.016-1.552-.01-2.327.016a.099.099 0 00-.081.05 575.097 575.097 0 01-2.705 4.74c-.169.293-.38.363-.725.364-.997.003-2.002.004-3.017.002a.537.537 0 01-.465-.271l-1.335-2.323a.09.09 0 00-.083-.049H4.982c-.285.03-.553-.001-.805-.092l-1.603-2.77a.543.543 0 01-.002-.54l1.207-2.12a.198.198 0 000-.197 550.951 550.951 0 01-1.875-3.272l-.79-1.395c-.16-.31-.173-.496.095-.965.465-.813.927-1.625 1.387-2.436.132-.234.304-.334.584-.335a338.3 338.3 0 012.589-.001.124.124 0 00.107-.063l2.806-4.895a.488.488 0 01.422-.246c.524-.001 1.053 0 1.583-.006L11.704 1c.341-.003.724.032.9.34zm-3.432.403a.06.06 0 00-.052.03L6.254 6.788a.157.157 0 01-.135.078H3.253c-.056 0-.07.025-.041.074l5.81 10.156c.025.042.013.062-.034.063l-2.795.015a.218.218 0 00-.2.116l-1.32 2.31c-.044.078-.021.118.068.118l5.716.008c.046 0.08.02.104.061l1.403 2.454c.046.081.092.082.139 0l5.006-8.76.783-1.382a.055.055 0 01.096 0l1.424 2.53a.122.122 0 00.107.062l2.763-.02a.04.04 0 00.035-.02.041.041 0 000-.04l-2.9-5.086a.108.108 0 010-.113l.293-.507 1.12-1.977c.024-.041.012-.062-.035-.062H9.2c-.059 0-.073-.026-.043-.077l1.434-2.505a.107.107 0 000-.114L9.225 1.774a.06.06 0 00-.053-.031zm6.29 8.02c.046 0.058.02.034.06l-.832 1.465-2.613 4.585a.056.056 0 01-.05.029.058.058 0 01-.05-.029L8.498 9.841c-.02-.034-.01-.052.028-.054l.216-.012 6.722-.012z"/></svg>`;
-          case 'zhipu': // 智谱 GLM
-            return svgOpen() + `<path fill="#504AF4" fill-rule="evenodd" d="M9.917 2c4.906 0 10.178 3.947 8.93 10.58-.014.07-.037.14-.057.21l-.003-.277c-.083-3-1.534-8.934-8.87-8.934-3.393 0-8.137 3.054-7.93 8.158-.04 4.778 3.555 8.4 7.95 8.332l.073-.001c1.2-.033 2.763-.429 3.1-1.657.063-.031.26.534.268.598.048.256.112.369.192.34.981-.348 2.286-1.222 1.952-2.38-.176-.61-1.775-.147-1.921-.347.418-.979 2.234-.926 3.153-.716.443.102.657.38 1.012.442.29.052.981-.2.96.242C17.226 19.632 13.833 22 9.918 22 3.654 22 0 16.574 0 11.737 0 5.947 4.959 2 9.917 2zM9.9 5.3c.484 0 1.125.225 1.38.585 3.669.145 4.313 2.686 4.694 5.444.255 1.838.315 2.3.182 1.387l.083.59c.068.448.554.737.982.516.144-.075.254-.231.328-.47a.2.2 0 01.258-.13l.625.22a.2.2 0 01.124.238 2.172 2.172 0 01-.51.92c-.878.917-2.757.664-3.08-.62-.14-.554-.055-.626-.345-1.242-.292-.621-1.238-.709-1.69-.295-.345.315-.407.805-.406 1.282L12.6 15.9a.9.9 0 01-.9.9h-1.4a.9.9 0 01-.9-.9v-.65a1.15 1.15 0 10-2.3 0v.65a.9.9 0 01-.9.9H4.8a.9.9 0 01-.9-.9l.035-3.239c.012-1.884.356-3.658 2.47-4.134.2-.045.252.13.29.342.025.154.043.252.053.294.701 3.058 1.75 4.299 3.144 3.722l.66-.331.254-.13c.158-.082.25-.131.276-.15.012-.01-.165-.206-.407-.464l-1.012-1.067a8.925 8.925 0 01-.199-.216c-.047-.034-.116.068-.208.306-.074.157-.251.252-.272.326-.013.058.108.298.362.72.164.288.22.508-.31.343-1.04-.8-1.518-2.273-1.684-3.725-.004-.035-.162-1.913-.162-1.913a1.2 1.2 0 011.113-1.281L9.9 5.3zm12.994 8.68c.037.697-.403.704-1.213.591l-1.783-.276c-.265-.053-.385-.099-.313-.147.47-.315 3.268-.93 3.31-.168zm-.915-.083l-.926.042c-.85.077-1.452.24.338.336l.103.003c.815.012 1.264-.359.485-.381zm1.667-3.601h.01c.79.398.067 1.03-.65 1.393-.14.07-.491.176-1.052.315-.241.04-.457.092-.333.16l.01.005c1.952.958-3.123 1.534-2.495 1.285l.38-.148c.68-.266 1.614-.682 1.666-1.337.038-.48 1.253-.442 1.493-.968.048-.106 0-.236-.144-.389-.05-.047-.094-.094-.107-.148-.073-.305.7-.431 1.222-.168zm-2.568-.474c-.135 1.198-2.479 4.192-1.949 2.863l.017-.042c.298-.717.376-2.221 1.337-3.221.25-.26.636.035.595.4zm-7.976-.253c.02-.694 1.002-.968 1.346-.347.01-1.274-1.941-.768-1.346.347z"/></svg>`;
-          case 'moonshot': // Kimi
-            return svgOpen() + `<path fill="#1783FF" fill-rule="evenodd" d="M21.846 0a1.923 1.923 0 110 3.846H20.15a.226.226 0 01-.227-.226V1.923C19.923.861 20.784 0 21.846 0z"/><path fill="#1783FF" fill-rule="evenodd" d="M11.065 11.199l7.257-7.2c.137-.136.06-.41-.116-.41H14.3a.164.164 0 00-.117.051l-7.82 7.756c-.122.12-.302.013-.302-.179V3.82c0-.127-.083-.23-.185-.23H3.186c-.103 0-.186.103-.186.23V19.77c0.128.083.23.186.23h2.69c.103 0.186-.102.186-.23v-3.25c0-.069.025-.135.069-.178l2.424-2.406a.158.158 0 01.205-.023l6.484 4.772a7.677 7.677 0 003.453 1.283c.108.012.2-.095.2-.23v-3.06c0-.117-.07-.212-.164-.227a5.028 5.028 0 01-2.027-.807l-5.613-4.064c-.117-.078-.132-.279-.028-.381z"/></svg>`;
-          case 'tencent': // 腾讯混元
-            return svgOpen() + `<path fill="#0055E9" fill-rule="evenodd" d="M12 0c6.627 0 12 5.373 12 12s-5.373 12-12 12S0 18.627 0 12 5.373 0 12 0zm1.652 1.123l-.01-.001c.533.097 1.023.233 1.41.404 6.084 2.683 7.396 9.214 1.601 14.338a3.781 3.781 0 01-5.337-.328 3.654 3.654 0 01-.884-3.044c-1.934.6-3.295 2.305-3.524 4.45-.204 1.912.324 4.044 2.056 5.634l.245.067C10.1 22.876 11.036 23 12 23c6.075 0 11-4.925 11-11 0-5.513-4.056-10.08-9.348-10.877zM2.748 6.21c-.178.269-.348.536-.51.803l-.235.394.078-.167A10.957 10.957 0 001 12c0 4.919 3.228 9.083 7.682 10.49l.214.065C3.523 18.528 2.84 14.149 6.47 8.68A2.234 2.234 0 102.748 6.21zm10.157-5.172c4.408 1.33 3.61 5.41 2.447 6.924-.86 1.117-2.922 1.46-3.708 2.238-.666.657-1.077 1.462-1.212 2.291A5.303 5.303 0 0112 12.258a5.672 5.672 0 001.404-11.169 10.51 10.51 0 00-.5-.052z"/></svg>`;
-          case 'siliconflow': // 硅基流动
-            return svgOpen() + `<path fill="#6E29F6" fill-rule="evenodd" d="M22.956 6.521H12.522c-.577 0-1.044.468-1.044 1.044v3.13c0.577-.466 1.044-1.043 1.044H1.044c-.577 0-1.044.467-1.044 1.044v4.174C0 17.533.467 18 1.044 18h10.434c.577 0 1.044-.467 1.044-1.043v-3.13c0-.578.466-1.044 1.043-1.044h9.391c.577 0 1.044-.467 1.044-1.044V7.565c0-.576-.467-1.044-1.044-1.044z"/></svg>`;
+          case 'dashscope': // 通义千问 · Qwen 官方标记
+            return svgOpen() + `<path fill="#615CED" fill-rule="evenodd" d="M23.919 14.545 20.817 9.17l1.47-2.544a.56.56 0 0 0 0-.566l-1.633-2.83a.57.57 0 0 0-.49-.283h-6.207L12.487.402a.57.57 0 0 0-.49-.284H8.732a.56.56 0 0 0-.49.284L5.139 5.775h-2.94a.56.56 0 0 0-.49.284L.077 8.887a.56.56 0 0 0 0 .567L3.18 14.83l-1.47 2.545a.56.56 0 0 0 0 .566l1.634 2.83a.57.57 0 0 0 .49.283h6.205l1.47 2.545a.57.57 0 0 0 .49.284h3.266a.57.57 0 0 0 .49-.284l3.104-5.375h2.94a.57.57 0 0 0 .49-.283l1.634-2.828a.55.55 0 0 0-.004-.568M8.733.686l1.634 2.828-1.634 2.828H21.8L20.164 9.17H7.425L5.63 6.06Zm1.306 19.801-6.205-.002 1.634-2.83h3.265L2.201 6.344h3.267q3.182 5.517 6.367 11.032zm10.124-5.66L18.53 12l-6.532 11.315-1.634-2.83c2.129-3.673 4.25-7.351 6.373-11.028h3.592l3.102 5.374z"/></svg>`;
+          case 'zhipu': // 智谱 GLM：官方图形未提供矢量，用品牌字母徽标
+            return svgOpen() + `<rect x="0.6" y="0.6" width="22.8" height="22.8" rx="6.6" fill="#504AF4" fill-opacity="0.16"/><text x="12" y="15.7" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="8.6" font-weight="800" letter-spacing="0.1" fill="#504AF4">GLM</text></svg>`;
+          case 'moonshot': // 月之暗面 Kimi 官方标记
+            return svgOpen() + `<path fill="#1783FF" fill-rule="evenodd" d="M21.765.351C22.998.351 24 1.353 24 2.586S22.998 4.82 21.765 4.82h-1.974c-.15 0-.26-.12-.26-.26V2.586A2.237 2.237 0 0 1 21.765.35M9.41 13.388l8.447-8.377c.16-.16.07-.471-.14-.471h-4.55s-.1.02-.14.06l-9.099 9.029c-.14.14-.35.02-.35-.21V4.81c0-.15-.1-.27-.221-.27H.22c-.12 0-.22.12-.22.27v18.57c0 .15.1.27.22.27h3.137c.12 0 .22-.12.22-.27v-3.79c0-.08.03-.16.08-.21l2.826-2.796c.07-.07.16-.08.241-.03l7.546 5.551a8.9 8.9 0 0 0 4.018 1.493c.12.01.23-.11.23-.27V19.76c0-.14-.08-.25-.19-.26a5.8 5.8 0 0 1-2.355-.942l-6.533-4.73c-.14-.09-.15-.32-.03-.441"/></svg>`;
+          case 'tencent': // 腾讯混元官方标记
+            return svgOpen() + `<path fill="#0055E9" fill-rule="evenodd" d="M12 0a1 1 0 0 1 0 24 1 1 0 0 1 0-24m1.65 1.12c.533.097 1.023.233 1.41.404 6.086 2.686 7.398 9.217 1.603 14.341a3.782 3.782 0 0 1-6.126-1.75 3.66 3.66 0 0 1-.095-1.622c-1.934.6-3.295 2.305-3.524 4.45-.204 1.912.324 4.044 2.056 5.634A11 11 0 1 0 13.65 1.12M2.748 6.21A11 11 0 0 0 8.9 22.55c-5.377-4.022-6.06-8.4-2.43-13.87a2.234 2.234 0 1 0-3.722-2.47m10.157-5.172c4.408 1.33 3.61 5.41 2.447 6.924-.86 1.117-2.922 1.46-3.708 2.238a4.18 4.18 0 0 0-1.212 2.292A5.3 5.3 0 0 1 12 12.258a5.672 5.672 0 0 0 1.404-11.169 11 11 0 0 0-.5-.052"/></svg>`;
+          case 'siliconflow': // 硅基流动：官方图形未提供矢量，用品牌字母徽标
+            return svgOpen() + `<rect x="0.6" y="0.6" width="22.8" height="22.8" rx="6.6" fill="#6E29F6" fill-opacity="0.16"/><text x="12" y="16.2" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="9.8" font-weight="800" letter-spacing="0.2" fill="#6E29F6">SF</text></svg>`;
+          case 'gemini': // Google Gemini 官方星芒
+            return svgOpen() + `<path fill="#4285F4" fill-rule="evenodd" d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></svg>`;
+          case 'anthropic': // Anthropic Claude 官方标记
+            return svgOpen() + `<path fill="#D97757" fill-rule="evenodd" d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>`;
+          case 'minimax': // MiniMax 官方标记
+            return svgOpen() + `<path fill="#FF5A36" fill-rule="evenodd" d="M11.43 3.92a.86.86 0 1 0-1.718 0v14.236a1.999 1.999 0 0 1-3.997 0V9.022a.86.86 0 1 0-1.718 0v3.87a1.999 1.999 0 0 1-3.997 0V11.49a.57.57 0 0 1 1.139 0v1.404a.86.86 0 0 0 1.719 0V9.022a1.999 1.999 0 0 1 3.997 0v9.134a.86.86 0 0 0 1.719 0V3.92a1.998 1.998 0 1 1 3.996 0v11.788a.57.57 0 1 1-1.139 0zm10.572 3.105a2 2 0 0 0-1.999 1.997v7.63a.86.86 0 0 1-1.718 0V3.923a1.999 1.999 0 0 0-3.997 0v16.16a.86.86 0 0 1-1.719 0V18.08a.57.57 0 1 0-1.138 0v2a1.998 1.998 0 0 0 3.996 0V3.92a.86.86 0 0 1 1.719 0v12.73a1.999 1.999 0 0 0 3.996 0V9.023a.86.86 0 1 1 1.72 0v6.686a.57.57 0 0 0 1.138 0V9.022a2 2 0 0 0-1.998-1.997"/></svg>`;
+          case 'mimo': // 小米 MiMo 官方标记
+            return svgOpen() + `<path fill="#FF6900" fill-rule="evenodd" d="M12 0C8.016 0 4.756.255 2.493 2.516.23 4.776 0 8.033 0 12.012c0 3.98.23 7.235 2.494 9.497C4.757 23.77 8.017 24 12 24c3.983 0 7.243-.23 9.506-2.491C23.77 19.247 24 15.99 24 12.012c0-3.984-.233-7.243-2.502-9.504C19.234.252 15.978 0 12 0zM4.906 7.405h5.624c1.47 0 3.007.068 3.764.827.746.746.827 2.233.83 3.676v4.54a.15.15 0 0 1-.152.147h-1.947a.15.15 0 0 1-.152-.148V11.83c-.002-.806-.048-1.634-.464-2.051-.358-.36-1.026-.441-1.72-.458H7.158a.15.15 0 0 0-.151.147v6.98a.15.15 0 0 1-.152.148H4.906a.15.15 0 0 1-.15-.148V7.554a.15.15 0 0 1 .15-.149zm12.131 0h1.949a.15.15 0 0 1 .15.15v8.892a.15.15 0 0 1-.15.148h-1.949a.15.15 0 0 1-.151-.148V7.554a.15.15 0 0 1 .151-.149zM8.92 10.948h2.046c.083 0 .15.066.15.147v5.352a.15.15 0 0 1-.15.148H8.92a.15.15 0 0 1-.152-.148v-5.352a.15.15 0 0 1 .152-.147Z"/></svg>`;
           default: // 自定义
             return svgOpen() + `<circle cx="12" cy="12" r="8.6" stroke="#86868B" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#86868B"/></svg>`;
         }
@@ -250,6 +269,159 @@
           return false;
         }
       }
+
+      // ================= 练习会话持久化（中途退出保留进度） =================
+      // 只保存「正在作答」的那一次练习：题池、当前题号、作答结果与草稿；交卷后清除。
+      let sessionSaveTimer = null;
+      const SESSION_MODE_NAMES = { order:'顺序', shuffle:'乱序', view:'看题' };
+
+      function sessionSnapshot() {
+        if (!appState.currentQuestions.length) return null;
+        return {
+          v: 1,
+          savedAt: Date.now(),
+          subjectId: appState.currentSubjectId,
+          category: appState.currentCategory,
+          mode: appState.currentMode || 'order',
+          startMode: appState._sessionStartMode || appState.currentMode || 'order',
+          lastAnswerMode: appState._lastAnswerMode || 'order',
+          questions: appState.currentQuestions,
+          originalOrder: appState._originalOrder || appState.currentQuestions,
+          index: appState.currentIndex,
+          answeredSet: appState.answeredSet,
+          userAnswers: appState.userAnswers,
+          examStartTime: appState.examStartTime || Date.now(),
+          group: appState._group || null,
+          custom: appState._custom || null,
+        };
+      }
+
+      function writeSessionNow() {
+        if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        if (appState.currentView !== 'exam') return;
+        const payload = sessionSnapshot();
+        if (!payload) return;
+        // 已全部答完（准备出报告）：不再保留会话，避免回看旧题时又冒出一条"未完成"
+        const vals = Object.values(appState.answeredSet);
+        if (vals.length === appState.currentQuestions.length && vals.every(v => v === 'correct' || v === 'wrong')) {
+          try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+          return;
+        }
+        try { localStorage.setItem(SESSION_KEY, JSON.stringify(payload)); }
+        catch (e) {
+          // 配额不足：静默降级，但必须让用户知道这次进度没保住（30 秒最多提示一次，避免刷屏）
+          const now = Date.now();
+          if (!writeSessionNow.warnedAt || now - writeSessionNow.warnedAt > 30000) {
+            writeSessionNow.warnedAt = now;
+            showToast('进度未能保存：浏览器存储空间不足，请先导出备份或清理旧题库', 'error');
+          }
+        }
+      }
+
+      function scheduleSessionSave(delay = 320) {
+        if (sessionSaveTimer) return;
+        sessionSaveTimer = setTimeout(() => { sessionSaveTimer = null; writeSessionNow(); }, delay);
+      }
+
+      function clearStoredSession() {
+        if (sessionSaveTimer) { clearTimeout(sessionSaveTimer); sessionSaveTimer = null; }
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      }
+
+      // ================= 顺序分组：游标 + 环形取样 =================
+      // 选「5 题 / 10 题」时按题库顺序一路顺下去：本组做完提示「下一组 / 重做本组」，
+      // 下一组从游标处继续，走完整库再回环，不会每次都抽到同一批题。
+      function readGroupMap() {
+        try { const m = JSON.parse(localStorage.getItem(GROUP_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; }
+      }
+      function readGroupStart(subId, cat) {
+        const m = readGroupMap();
+        const v = m[subId] ? m[subId][cat] : 0;
+        return Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : 0;
+      }
+      function writeGroupStart(subId, cat, start) {
+        const m = readGroupMap();
+        if (!m[subId]) m[subId] = {};
+        m[subId][cat] = Math.max(0, Math.floor(Number(start) || 0));
+        try { localStorage.setItem(GROUP_KEY, JSON.stringify(m)); } catch (e) {}
+      }
+      // 从头 start 开始取 size 题，不够就绕回开头
+      function circularSlice(items, start, size) {
+        const n = items.length;
+        if (!n) return [];
+        const s = ((Math.floor(Number(start) || 0) % n) + n) % n;
+        const k = Math.min(Math.max(1, Math.floor(size)), n);
+        const out = items.slice(s, s + k);
+        if (s + k > n) out.push(...items.slice(0, s + k - n));
+        return out;
+      }
+
+      // 读取并校验未完成会话；题库被删除、结构不合法时返回 null
+      function readStoredSession() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+          if (!saved || saved.v !== 1) return null;
+          if (!saved.subjectId || !appState.subjects[saved.subjectId]) return null;
+          if (!Array.isArray(saved.questions) || !saved.questions.length) return null;
+          // 题库被导入/覆盖/重建过（同 id 但题已不是那批）时，旧会话作废，避免用别人的题占位恢复
+          const categoryKey = saved.category || 'single';
+          const catQuestions = appState.subjects[saved.subjectId]?.questions || {};
+          // 综合测试没有 questions.comprehensive，题池要由各题型拼出来
+          const pool = categoryKey === 'comprehensive'
+            ? Object.values(catQuestions).flat().filter(Boolean)
+            : (catQuestions[categoryKey] || []);
+          if (!pool.length) return null;
+          const headKey = (q) => `${(q && q.q) ? String(q.q) : ''}|${Array.isArray(q && q.opts) ? q.opts.length : 0}`;
+          const head = saved.questions[0];
+          if (head && head.q && !pool.some((p) => headKey(p) === headKey(head))) return null;
+          const total = saved.questions.length;
+          const answeredSet = saved.answeredSet && typeof saved.answeredSet === 'object' ? saved.answeredSet : {};
+          const userAnswers = saved.userAnswers && typeof saved.userAnswers === 'object' ? saved.userAnswers : {};
+          const values = Object.values(answeredSet);
+          // 已全部答完的会话不算"未完成"
+          if (values.length === total && values.every(v => v === 'correct' || v === 'wrong')) return null;
+          return {
+            subjectId: saved.subjectId,
+            category: saved.category || 'single',
+            mode: saved.mode === 'shuffle' || saved.mode === 'view' ? saved.mode : 'order',
+            startMode: saved.startMode || 'order',
+            lastAnswerMode: saved.lastAnswerMode || 'order',
+            questions: saved.questions,
+            originalOrder: Array.isArray(saved.originalOrder) && saved.originalOrder.length ? saved.originalOrder : saved.questions,
+            index: Math.max(0, Math.min(total - 1, Number(saved.index) || 0)),
+            answeredSet,
+            userAnswers,
+            examStartTime: Number(saved.examStartTime) || Date.now(),
+            group: saved.group && typeof saved.group === 'object' ? saved.group : null,
+            custom: saved.custom && typeof saved.custom === 'object' ? saved.custom : null,
+            savedAt: Number(saved.savedAt) || 0,
+            total,
+            progress: values.length,
+            correct: values.filter(v => v === 'correct').length,
+            wrong: values.filter(v => v === 'wrong').length,
+            pending: values.filter(v => v === 'pending').length,
+          };
+        } catch (e) { return null; }
+      }
+
+      function resumeStoredSession(saved) {
+        appState.currentSubjectId = saved.subjectId;
+        appState.currentCategory = saved.category;
+        appState.currentMode = saved.mode;
+        appState._sessionStartMode = saved.startMode;
+        appState._lastAnswerMode = saved.lastAnswerMode;
+        appState.currentQuestions = saved.questions;
+        appState._originalOrder = saved.originalOrder;
+        appState.currentIndex = saved.index;
+        appState.answeredSet = saved.answeredSet;
+        appState.userAnswers = saved.userAnswers;
+        appState.multiTempSelections = [];
+        appState.examStartTime = saved.examStartTime;
+        appState._group = saved.group || null;
+        appState._custom = saved.custom || null;
+        appState.lastResult = null;
+      }
+
       function toggleDarkMode() {
         const next = !appState.darkMode;
         const apply = () => {
@@ -382,6 +554,9 @@
         const root = document.getElementById('modalRoot');
         root.innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal-panel ${panelClass}" role="dialog" aria-modal="true" aria-label="对话框">${innerHtml}</div></div>`;
         root.style.display = 'block';
+        // 弹窗打开时清掉屏幕上残留的 toast，避免它压在答题卡标题上（toast 层级 9999）
+        const toastHost = document.getElementById('toastContainer');
+        if (toastHost) toastHost.replaceChildren();
         const app = document.getElementById('app');
         if (app) { app.inert = true; app.setAttribute('aria-hidden', 'true'); }
         document.body.style.overflow = 'hidden';
@@ -573,6 +748,8 @@
           const q = appState.subjects[id].questions || {};
           return s + ['single','multi','judge','fill','short'].reduce((a, t) => a + (q[t]?.length || 0), 0);
         }, 0);
+        const resume = readStoredSession();
+        const resumeSub = resume ? (appState.subjects[resume.subjectId] || {}) : null;
         return `
         <div class="home-bento">
           <div class="home-hero-track" id="homeRevealTrack">
@@ -580,6 +757,11 @@
               <div class="home-hero-topline">
                 <p class="home-kicker"><span class="home-kicker-dot"></span> FINAL REVIEW / 学习工作台</p>
                 <div class="home-controls flex gap-2 items-center">
+                  ${ids.length && resume && resume.progress ? `<button class="btn-ghost press home-resume-btn" onclick="window._resumeSession()" title="继续：${escapeHtml(resumeSub.name || '')} · ${escapeHtml(SESSION_MODE_NAMES[resume.mode] || '顺序')}作答 · 已答 ${resume.progress}/${resume.total} 题">
+                    <span class="home-resume-text">继续练习</span>
+                    <span class="home-resume-subject"><span class="home-resume-subject-name">${escapeHtml(resumeSub.name || '未知题库')}</span></span>
+                    <span class="home-resume-count">${resume.progress}/${resume.total}</span>
+                  </button>` : ''}
                   <div class="home-actions">
                     ${ids.length ? `
                       <button class="btn-primary press" onclick="window._pickSubject('open')">开始复习 <span aria-hidden="true">↗</span></button>
@@ -905,6 +1087,8 @@
         cats.forEach((c, i) => {
           catCards += `<button type="button" class="card-elegant card-hover p-4 cursor-pointer rise-item w-full text-left" style="animation-delay:${80+i*50}ms" onclick="window._openModePicker('${c.key}')"><div class="flex justify-between items-center"><div><div class="font-semibold">${c.name}</div><p class="text-xs text-secondary">${c.count}题 · 选择作答方式</p></div><span class="tag-pill tag-${c.key}">${c.count}</span></div></button>`;
         });
+        const savedHere = readStoredSession();
+        const resumeHere = savedHere && savedHere.subjectId === appState.currentSubjectId && savedHere.progress ? savedHere : null;
         return `
         <div class="space-y-4">
           <div class="rise-item">
@@ -925,6 +1109,13 @@
               <span class="tag-pill tag-wrong">${wrongTotal}</span>
             </div>
           </button>
+          ${resumeHere ? `<button type="button" class="card-elegant card-hover p-4 cursor-pointer rise-item w-full text-left" style="animation-delay:55ms;border-left:3px solid var(--accent)" onclick="window._resumeSession()">
+            <div class="flex items-center gap-3">
+              <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent)">${iconSvg('refresh', 22)}</span>
+              <div class="flex-1"><div class="font-semibold">继续上次练习</div><p class="text-xs text-secondary">${TYPE_NAMES[resumeHere.category]||resumeHere.category} · ${SESSION_MODE_NAMES[resumeHere.mode]||'顺序'}作答 · 停在第 ${resumeHere.index+1} 题</p></div>
+              <span class="tag-pill tag-${resumeHere.category}">${resumeHere.progress}/${resumeHere.total}</span>
+            </div>
+          </button>` : ''}
           <div class="flex gap-2 flex-wrap rise-item" style="animation-delay:70ms">
             <button class="btn-ghost text-sm" onclick="window._browseSubject('${appState.currentSubjectId}')">浏览全部题目</button>
             <button class="btn-ghost text-sm" onclick="window._renameSubject('${appState.currentSubjectId}')">重命名</button>
@@ -981,6 +1172,7 @@
                 <button class="seg-btn ${mode==='shuffle'?'active':''}" role="tab" aria-selected="${mode==='shuffle'}" data-mode="shuffle" onclick="window._setMode('shuffle')">乱序</button>
                 <button class="seg-btn ${mode==='view'?'active':''}" role="tab" aria-selected="${mode==='view'}" data-mode="view" onclick="window._setMode('view')">看题</button>
               </div>
+              <button class="btn-ghost text-sm" id="answerCardBtn" onclick="window._openAnswerCard()">答题卡</button>
               <button class="btn-ghost text-sm" id="catalogBtn" onclick="window._openCatalog()" style="display:none">目录</button>
               <button class="btn-primary text-sm ml-auto" id="resultBtn" onclick="window._goToResult()" style="display:none">查看结果</button>
             </div>
@@ -1003,9 +1195,19 @@
         </div>`;
       }
 
-      function startExam(subId, cat, mode, limit) {
+      function startExam(subId, cat, mode, limit, opts = {}) {
         const sub = appState.subjects[subId];
         if (!sub) return;
+        // 上次这道练习没做完：直接接着做（显式重来除外）
+        if (!opts.forceNew) {
+          const saved = readStoredSession();
+          if (saved && saved.subjectId === subId && saved.category === cat && (saved.progress > 0 || saved.index > 0)) {
+            resumeStoredSession(saved);
+            showToast(`已恢复上次练习进度：${saved.progress}/${saved.total} 题`, 'success');
+            navigateTo('exam');
+            return;
+          }
+        }
         let items = [];
         if (cat === 'comprehensive') {
           for (const t of ['single','multi','judge','fill','short']) {
@@ -1028,12 +1230,35 @@
         if (!items.length) return showToast('该分类暂无题目','error');
         appState.currentSubjectId = subId;
         appState.currentCategory = cat;
-        // 题量限制：选择 5/10/20 题时只练这么多（顺序取前 N，乱序先打乱再取）
+        // 题池取样三选一：
+        //  1) 自选题目（opts.customItems）：只用勾选的题，不打乱；
+        //  2) 顺序 + 题量：按游标从上次结束处继续，走完一圈回环（分组顺下去）；
+        //  3) 其余：全量，或乱序后取前 N。
         const wanted = Number(limit) > 0 ? Math.floor(Number(limit)) : 0;
-        let pool = items;
-        if (wanted && wanted < items.length) {
-          pool = (mode === 'order' ? items : shuffleArr(items)).slice(0, wanted);
+        const custom = Array.isArray(opts.customItems) && opts.customItems.length ? opts.customItems : null;
+        let pool;
+        if (custom) {
+          pool = custom.slice();
+          appState._group = null;
+          appState._custom = { size: pool.length, total: items.length };
+          showToast(`本次练习自选 ${pool.length} 题（本类共 ${items.length} 题）`, 'info');
+        } else if (wanted && wanted < items.length && mode === 'order') {
+          const start = opts.groupStart != null ? Number(opts.groupStart) : readGroupStart(subId, cat);
+          const size = Math.min(wanted, items.length);
+          pool = circularSlice(items, start, size);
+          const from = ((Math.floor(Number(start) || 0) % items.length) + items.length) % items.length;
+          appState._group = { start: from, size: pool.length, total: items.length };
+          appState._custom = null;
+          showToast(`本组 ${pool.length} 题（第 ${from + 1}–${((from + pool.length - 1) % items.length) + 1} 题 · 本类共 ${items.length} 题）`, 'info');
+        } else if (wanted && wanted < items.length) {
+          pool = shuffleArr(items).slice(0, wanted);
+          appState._group = null;
+          appState._custom = null;
           showToast(`本次练习 ${pool.length} 题（本类共 ${items.length} 题）`, 'info');
+        } else {
+          pool = items;
+          appState._group = null;
+          appState._custom = null;
         }
         appState._originalOrder = pool;
         appState.currentQuestions = mode === 'shuffle' ? shuffleArr(pool) : pool.slice();
@@ -1104,6 +1329,7 @@
           const h = inner.querySelector('[data-question-title]');
           if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
         }
+        scheduleSessionSave();
       }
 
       // 只渲染题目区（供 updateExamUI 与后续局部刷新复用）
@@ -1264,6 +1490,7 @@
         });
         if (appState.stats.length > 200) appState.stats = appState.stats.slice(-200);
         saveData();
+        clearStoredSession();
         return true;
       }
 
@@ -1299,6 +1526,15 @@
             </div>
             <p class="text-sm text-secondary mt-4">用时 ${fmtTime(r.seconds)}</p>
             ${r.wrong?`<p class="text-xs text-secondary mt-2">答错的 ${r.wrong} 题已自动存入错题本，可在题库页随时复习</p>`:''}
+            ${appState._group ? `<div class="group-bar">
+              <span>${groupRangeLabel(appState._group.start, appState._group.size, appState._group.total)} · 本组 ${appState._group.size} 题</span>
+              <button class="btn-primary text-sm press" onclick="window._groupNext()">下一组</button>
+              <button class="btn-ghost text-sm press" onclick="window._groupRedo()">重做本组</button>
+            </div>` : ''}
+            ${appState._custom ? `<div class="group-bar">
+              <span>自选 ${appState._custom.size} 题</span>
+              <button class="btn-ghost text-sm press" onclick="window._customRepick()">重新选题目</button>
+            </div>` : ''}
             <div class="flex flex-wrap gap-2 justify-center mt-5">
               ${r.wrong ? `<button class="btn-primary press" onclick="window._redoWrong()">重练错题（${r.wrong}）</button>` : '<button class="btn-primary" disabled>全部答对</button>'}
               <button class="btn-ghost press" onclick="window._restartExam()">再来一遍</button>
@@ -1306,6 +1542,43 @@
             </div>
           </div>
         </div>`;
+      }
+
+      // 分组/自选练习交卷后的追问：重做这一组，还是下一组
+      function groupRangeLabel(start, size, total) {
+        const from = ((start % total) + total) % total;
+        const to = (from + size - 1) % total;
+        return from <= to ? `第 ${from + 1}–${to + 1} 题` : `第 ${from + 1} 题起 · 绕回第 ${to + 1} 题`;
+      }
+      function showGroupDoneModal() {
+        const g = appState._group;
+        const c = appState._custom;
+        if (!g && !c) return;
+        const catName = TYPE_NAMES[appState.currentCategory] || '练习';
+        let title, sub, primaryBtn, secondaryBtn;
+        if (g) {
+          const nextStart = (g.start + g.size) % g.total;
+          title = '这一组做完了';
+          sub = `${groupRangeLabel(g.start, g.size, g.total)} · ${g.size} 题（${catName}共 ${g.total} 题）`;
+          primaryBtn = `<button class="btn-primary press" onclick="window._groupNext()">下一组 · ${groupRangeLabel(nextStart, g.size, g.total)}</button>`;
+          secondaryBtn = `<button class="btn-ghost press" onclick="window._groupRedo()">重做这一组</button>`;
+        } else {
+          title = '自选题目做完了';
+          sub = `本次自选 ${c.size} 题（${catName}共 ${c.total} 题）`;
+          primaryBtn = `<button class="btn-primary press" onclick="window._customRepick()">重新选题目</button>`;
+          secondaryBtn = `<button class="btn-ghost press" onclick="window._customRedo()">再做一次这批</button>`;
+        }
+        openModal(`
+          <div class="p-5 sm:p-6 space-y-3 text-center">
+            <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--green) 12%, transparent);color:var(--green-text);margin:0 auto 8px">${iconSvg('check', 24)}</span>
+            <h3 class="text-lg font-semibold">${title}</h3>
+            <p class="text-sm text-secondary">${sub}</p>
+            <div style="display:flex;flex-direction:column;gap:8px;padding-top:4px">
+              ${primaryBtn}
+              ${secondaryBtn}
+            </div>
+            <button class="btn-ghost w-full text-sm" onclick="window._closeModal()">先看看报告</button>
+          </div>`);
       }
 
       // 数字滚动：用 easeOutExpo 而非线性步进，且写等宽数字不抖
@@ -1471,7 +1744,7 @@
               <label class="text-xs text-secondary mt-2" style="display:flex;gap:6px;align-items:center"><input id="rememberAiKey" type="checkbox" ${cfg.rememberKey?'checked':''}> 在此浏览器中记住 API Key</label>
             </div>
             <div>
-              <label class="field-label">API 地址（OpenAI 兼容）</label>
+              <label class="field-label">API 地址（${protocolOf(cfg) === 'anthropic' ? 'Claude 协议 · 自动补 /messages' : 'OpenAI 兼容'}）</label>
               <input class="input-elegant" id="aiUrlInput" placeholder="https://api.xxx.com/v1" value="${escapeHtml(cfg.baseUrl)}">
             </div>
           </div>
@@ -1797,6 +2070,7 @@
                 appState.subjects = subjects;
                 appState.wrongBook = wrongBook;
                 appState.stats = stats;
+                clearStoredSession(); // 导入可能替换题库内容，旧断点一律作废（恢复时会按题目身份二次校验）
                 renderView();
                 showToast(`备份导入完成：新增${newCount}个题库，合并${mergeCount}个题库`,'success');
               }
@@ -1873,6 +2147,10 @@
                 <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--green) 10%, transparent);color:var(--green-text)">${iconSvg('eye', 22)}</span>
                 <span class="text-left"><span class="block font-semibold text-sm">看题模式</span><span class="text-xs text-secondary">直接浏览全部题目与答案，不答题</span></span>
               </button>
+              <button class="mode-opt" onclick="window._openQuestionPicker('${cat}')">
+                <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--orange, #FF9500) 12%, transparent);color:var(--orange, #FF9500)">${iconSvg('check', 22)}</span>
+                <span class="text-left"><span class="block font-semibold text-sm">自选题目</span><span class="text-xs text-secondary">从 ${count} 题里自己勾，只做勾选的那几道</span></span>
+              </button>
               ${isWrong?`<p class="text-xs text-secondary text-center">答对的题目会自动移出错题本</p>`:''}
               <div class="flex gap-2">
                 ${isWrong && count>0?`<button class="btn-ghost text-sm" style="color:var(--red)" onclick="window._clearWrongBook()">清空错题本</button>`:''}
@@ -1890,6 +2168,101 @@
             if (hint) hint.textContent = window._examLimit ? `本次 ${window._examLimit} 题` : `全部 ${count} 题`;
           };
           window._startExamWith = (mode) => { closeModal(); startExam(appState.currentSubjectId, cat, mode, window._examLimit || 0); };
+        };
+
+        // 自选题目：勾题 → 只练勾选的这批（顺序按题库顺序）
+        // 面板沿用答题卡的题号网格：100+ 题也不拉长列表，题干只在悬停 title 里露一句
+        function pickChipHtml(q, i) {
+          const sel = Boolean(window._pickSel && window._pickSel.has(i));
+          const stem = String(q.q || '').replace(/\s+/g, ' ').trim();
+          const tip = escapeHtml(stem.length > 46 ? stem.slice(0, 46) + '…' : (stem || `第 ${i + 1} 题`));
+          return `<button type="button" class="pick-chip${sel ? ' on' : ''}" data-i="${i}" title="${tip}" aria-pressed="${sel ? 'true' : 'false'}" onclick="window._pickToggle(${i})">${i + 1}</button>`;
+        }
+
+        window._openQuestionPicker = (cat) => {
+          const sub = appState.subjects[appState.currentSubjectId];
+          if (!sub) return;
+          const types = cat === 'comprehensive' ? ['single','multi','judge','fill','short'] : cat === 'wrong' ? ['single','multi','judge','fill','short'] : [cat];
+          const items = [];
+          if (cat === 'wrong') {
+            const wb = appState.wrongBook && appState.wrongBook[appState.currentSubjectId] || {};
+            for (const t of types) for (const q of (wb[t] || [])) items.push(Object.assign({}, q, { _type: t }));
+          } else {
+            for (const t of types) for (const q of (sub.questions[t] || [])) items.push(Object.assign({}, q, { _type: t }));
+          }
+          const usable = items.filter(q => !questionNeedsReview(q._type, q));
+          if (!usable.length) return showToast('该分类暂无可练习的题目','error');
+          window._pickItems = usable;
+          window._pickSel = new Set();
+          const catName = cat === 'comprehensive' ? '综合测试' : cat === 'wrong' ? '错题复习' : TYPE_NAMES[cat];
+          openModal(`
+            <div class="pick-panel">
+              <div class="pick-head">
+                <h3 class="text-lg font-semibold">自选题目</h3>
+                <p class="text-xs text-secondary">${catName} · 共 ${usable.length} 题 · 已选 <span id="pickCount" style="color:var(--accent);font-weight:600">0</span> 题</p>
+              </div>
+              <div class="pick-tools">
+                <input class="input-elegant pick-search" id="pickSearch" placeholder="搜索题干或选项…" oninput="window._pickRender()">
+                <button class="btn-ghost text-sm" onclick="window._pickAll(true)">全选</button>
+                <button class="btn-ghost text-sm" onclick="window._pickAll(false)">清空</button>
+              </div>
+              <div class="pick-list" id="pickList"></div>
+              <div class="pick-foot">
+                <button class="btn-ghost text-sm" onclick="window._closeModal()">取消</button>
+                <button class="btn-primary text-sm flex-1" id="pickStart" onclick="window._pickStart()">开始练习</button>
+              </div>
+            </div>`);
+          window._pickRender = () => {
+            const kw = (document.getElementById('pickSearch')?.value || '').trim().toLowerCase();
+            const list = document.getElementById('pickList');
+            if (!list) return;
+            const matched = window._pickItems.map((q, i) => ({ q, i })).filter(({ q }) => {
+              if (!kw) return true;
+              const hay = [q.q, ...(Array.isArray(q.opts) ? q.opts : []), q.answer].map(s => String(s || '')).join(' ').toLowerCase();
+              return hay.includes(kw);
+            });
+            const order = ['single', 'multi', 'judge', 'fill', 'short'];
+            const groups = order
+              .map(t => ({ t, rows: matched.filter(r => r.q._type === t) }))
+              .filter(g => g.rows.length);
+            // 与答题卡同一套分组样式：题型标题 + 右侧题数，题目卡片完整展示题干与选项
+            list.innerHTML = groups.length ? groups.map(g => `
+              <div class="pick-group">
+                <p class="answer-sheet-group-title">${TYPE_NAMES[g.t] || g.t}<span>${g.rows.length} 题</span></p>
+                <div class="pick-grid">${g.rows.map(({ q, i }) => pickChipHtml(q, i)).join('')}</div>
+              </div>`).join('') : '<p class="text-sm text-secondary" style="padding:16px 4px">没有匹配的题目</p>';
+            const c = document.getElementById('pickCount');
+            if (c) c.textContent = window._pickSel.size;
+            const btn = document.getElementById('pickStart');
+            if (btn) btn.textContent = window._pickSel.size ? `开始练习（${window._pickSel.size} 题）` : '请先勾选题目';
+            if (btn) btn.disabled = !window._pickSel.size;
+          };
+          window._pickToggle = (i) => {
+            if (window._pickSel.has(i)) window._pickSel.delete(i); else window._pickSel.add(i);
+            const card = document.querySelector(`.pick-chip[data-i="${i}"]`);
+            if (card) {
+              const on = window._pickSel.has(i);
+              card.classList.toggle('on', on);
+              const mark = card.querySelector('.pick-mark');
+              if (mark) mark.innerHTML = on ? iconSvg('check', 14) : '';
+            }
+            const c = document.getElementById('pickCount');
+            if (c) c.textContent = window._pickSel.size;
+            const btn = document.getElementById('pickStart');
+            if (btn) { btn.textContent = window._pickSel.size ? `开始练习（${window._pickSel.size} 题）` : '请先勾选题目'; btn.disabled = !window._pickSel.size; }
+          };
+          window._pickAll = (on) => {
+            if (on) window._pickItems.forEach((_, i) => window._pickSel.add(i));
+            else window._pickSel.clear();
+            window._pickRender();
+          };
+          window._pickStart = () => {
+            const picked = [...window._pickSel].sort((a, b) => a - b).map(i => window._pickItems[i]).filter(Boolean);
+            if (!picked.length) return showToast('请先勾选至少一道题','info');
+            closeModal();
+            startExam(appState.currentSubjectId, cat, 'order', 0, { customItems: picked, forceNew: true });
+          };
+          window._pickRender();
         };
 
         // 浏览
@@ -1991,7 +2364,7 @@
           if (appState.motionLevel === 'off') return;
           if (navigator.vibrate) { try { navigator.vibrate(ok ? 12 : [10, 40, 10]); } catch (e) {} }
         };
-        window._saveDraft = (key, value) => { if (appState.answeredSet[key] === undefined) appState.userAnswers[key] = value; };
+        window._saveDraft = (key, value) => { if (appState.answeredSet[key] === undefined) { appState.userAnswers[key] = value; scheduleSessionSave(600); } };
         window._selectSingle = (opt,key,correct) => { if (appState.answeredSet[key]||appState.currentMode==='view') return; appState.userAnswers[key]=opt; const ok = opt===correct; appState.answeredSet[key]=ok?'correct':'wrong'; afterGrade(key, ok); answerFx(ok); updateExamUI({ focus: false }); };
         window._toggleMulti = (opt,key) => { if (appState.answeredSet[key]||appState.currentMode==='view') return; const selected = [...(appState.userAnswers[key] || [])]; const idx = selected.indexOf(opt); if(idx>=0) selected.splice(idx,1); else selected.push(opt); appState.userAnswers[key]=selected; updateExamUI({ focus: false }); };
         window._submitMulti = (key,correct) => { if (appState.answeredSet[key]) return; const sel = [...(appState.userAnswers[key] || [])]; appState.userAnswers[key]=sel; const ok = sel.slice().sort().join(',')===correct.slice().sort().join(','); appState.answeredSet[key]=ok?'correct':'wrong'; afterGrade(key, ok); answerFx(ok); updateExamUI({ focus: false }); };
@@ -2063,6 +2436,115 @@
             updateExamUI();
           };
         };
+        // 答题卡：题号网格 + 状态色，可跳题 / 清空本次记录 / 查看成绩
+        window._openAnswerCard = () => {
+          const questions = appState.currentQuestions;
+          if (!questions.length) return;
+          const total = questions.length;
+          const stateOf = i => appState.answeredSet[`exam-${i}`];
+          let answered = 0, correct = 0, wrong = 0, pending = 0;
+          for (let i = 0; i < total; i++) {
+            const st = stateOf(i);
+            if (st === undefined) continue;
+            answered++;
+            if (st === 'correct') correct++;
+            else if (st === 'wrong') wrong++;
+            else if (st === 'pending') pending++;
+          }
+          const groups = [];
+          const groupIndex = new Map();
+          questions.forEach((q, i) => {
+            const t = q._type || appState.currentCategory;
+            if (!groupIndex.has(t)) { groupIndex.set(t, groups.length); groups.push({ type: t, items: [] }); }
+            groups[groupIndex.get(t)].items.push(i);
+          });
+          const cell = (i) => {
+            const st = stateOf(i);
+            const label = st === 'correct' ? '已答对' : st === 'wrong' ? '已答错' : st === 'pending' ? '待自评' : '未作答';
+            let cls = 'answer-cell';
+            if (st === 'correct') cls += ' is-correct';
+            else if (st === 'wrong') cls += ' is-wrong';
+            else if (st === 'pending') cls += ' is-pending';
+            if (i === appState.currentIndex) cls += ' is-current';
+            return `<button type="button" class="${cls}" onclick="window._sheetGo(${i})" aria-label="第 ${i+1} 题，${label}" aria-current="${i === appState.currentIndex ? 'true' : 'false'}">${i+1}</button>`;
+          };
+          const groupHtml = groups.map(g => `
+            <div class="answer-sheet-group">
+              <p class="answer-sheet-group-title">${TYPE_NAMES[g.type] || g.type}<span>${g.items.length} 题</span></p>
+              <div class="answer-sheet-grid">${g.items.map(cell).join('')}</div>
+            </div>`).join('');
+          openModal(`
+            <div class="answer-sheet-body p-5 sm:p-6 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-semibold">答题卡</h3>
+                  <p class="text-xs text-secondary mt-1">点题号跳转 · 中途退出会自动保留进度</p>
+                </div>
+                <button class="btn-icon answer-sheet-close" onclick="window._closeModal()" aria-label="关闭答题卡">✕</button>
+              </div>
+              <div class="answer-sheet-actions">
+                <button class="answer-sheet-action" onclick="window._sheetClear()">清空本次记录</button>
+                <button class="answer-sheet-action" onclick="window._sheetResult()">查看练习成绩</button>
+              </div>
+              <div class="answer-sheet-summary">
+                <span>已答 <b>${answered}</b>/${total}</span>
+                <span class="is-correct">答对 ${correct}</span>
+                <span class="is-wrong">答错 ${wrong}</span>
+                ${pending ? `<span class="is-pending">待自评 ${pending}</span>` : ''}
+              </div>
+              <div class="answer-sheet-scroll">${groupHtml}</div>
+              <div class="answer-sheet-legend">
+                <span><i class="legend-dot is-empty"></i>未作答</span>
+                <span><i class="legend-dot is-correct"></i>答对</span>
+                <span><i class="legend-dot is-wrong"></i>答错</span>
+                <span><i class="legend-dot is-pending"></i>待自评</span>
+                <span><i class="legend-dot is-current"></i>当前题</span>
+              </div>
+            </div>`, 'answer-sheet-panel');
+        };
+        window._sheetGo = (i) => {
+          closeModal();
+          const from = appState.currentIndex;
+          appState.currentIndex = i;
+          appState.multiTempSelections = [];
+          appState._qDirection = i < from ? 'left' : 'right';
+          updateExamUI({ direction: appState._qDirection });
+        };
+        window._sheetClear = () => {
+          if (!confirm('清空本次答题记录？所有题号会回到未作答状态（错题本里的历史记录不受影响）。')) return;
+          appState.answeredSet = {};
+          appState.userAnswers = {};
+          appState.multiTempSelections = [];
+          appState.currentIndex = 0;
+          appState.examStartTime = Date.now();
+          closeModal();
+          writeSessionNow();
+          updateExamUI();
+          showToast('已清空本次记录','success');
+        };
+        window._sheetResult = () => {
+          const total = appState.currentQuestions.length;
+          const answered = Object.keys(appState.answeredSet).length;
+          if (answered < total) { showToast(`还有 ${total - answered} 题未作答，做完再交卷`,'info'); return; }
+          closeModal();
+          window._goToResult();
+        };
+        // 从首页 / 题库页回到上次未完成的练习
+        window._resumeSession = () => {
+          const saved = readStoredSession();
+          if (!saved) { showToast('没有可恢复的练习记录','info'); return; }
+          resumeStoredSession(saved);
+          navigateTo('exam');
+          showToast(`继续上次练习：第 ${saved.index + 1} 题，已答 ${saved.progress}/${saved.total} 题`, 'success');
+        };
+        // 关闭页面 / 切到后台时立即落盘，最后一步作答不会丢
+        if (!window._sessionFlushBound) {
+          window._sessionFlushBound = true;
+          window.addEventListener('beforeunload', writeSessionNow);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') writeSessionNow();
+          });
+        }
         window._setMode = (m) => {
           if (appState.currentMode === m) return;
           if (m === 'view') { appState.currentMode = 'view'; updateExamUI(); return; }
@@ -2084,11 +2566,41 @@
         };
         window._goToResult = () => {
           if (!Object.keys(appState.answeredSet).length) return showToast('还没有作答记录','error');
-          if (computeResult()) navigateTo('result');
+          if (!computeResult()) return;
+          navigateTo('result');
+          // 分组/自选练习做完：直接把「下一组 / 重做这一组」摆到面前
+          if (appState._group || appState._custom) setTimeout(() => showGroupDoneModal(), 380);
+        };
+        // ---- 分组顺下去：下一组 / 重做本组 ----
+        window._groupNext = () => {
+          const g = appState._group;
+          if (!g) return;
+          const nextStart = (g.start + g.size) % g.total;
+          writeGroupStart(appState.currentSubjectId, appState.currentCategory, nextStart);
+          closeModal();
+          startExam(appState.currentSubjectId, appState.currentCategory, 'order', g.size, { forceNew: true, groupStart: nextStart });
+        };
+        window._groupRedo = () => {
+          const g = appState._group;
+          if (!g) return;
+          closeModal();
+          startExam(appState.currentSubjectId, appState.currentCategory, 'order', g.size, { forceNew: true, groupStart: g.start });
+        };
+        window._customRedo = () => {
+          const list = (appState.currentQuestions || []).slice();
+          if (!list.length) return;
+          closeModal();
+          startExam(appState.currentSubjectId, appState.currentCategory, 'order', 0, { forceNew: true, customItems: list });
+        };
+        window._customRepick = () => {
+          closeModal();
+          window._openQuestionPicker(appState.currentCategory);
         };
         window._restartExam = () => {
           if (!appState.currentSubjectId || !appState.currentCategory) return navigateTo('subject');
-          startExam(appState.currentSubjectId, appState.currentCategory, appState._sessionStartMode || appState._lastAnswerMode || 'order');
+          if (appState._group) return window._groupRedo();
+          if (appState._custom) return window._customRedo();
+          startExam(appState.currentSubjectId, appState.currentCategory, appState._sessionStartMode || appState._lastAnswerMode || 'order', 0, { forceNew: true });
         };
         window._redoWrong = () => {
           const wrongIdx = Object.entries(appState.answeredSet)
@@ -2279,6 +2791,8 @@
           }
         };
         window._renderModelList = renderModelListItems;
+        // 自检用：暴露请求组装与单次调用，便于离线脚本验证两种协议的报文格式
+        window.__aiDebug = { buildAiRequest, callProviderOnce };
         window._pickModel = (m) => {
           window._modalCfg.model = m;
           const input = document.getElementById('aiModelInput');
@@ -2291,14 +2805,19 @@
           const cfg = readModalFields();
           const base = String(cfg.baseUrl || '').trim().replace(/\/+$/, '');
           if (!base || !cfg.apiKey) { showToast('请先填写 API 地址和 API Key','error'); return; }
-          const url = base.replace(/\/chat\/completions$/i, '') + '/models';
+          const protocol = protocolOf(cfg);
+          const url = protocol === 'anthropic'
+            ? buildAnthropicEndpoint(base).replace(/\/messages$/i, '/models')
+            : base.replace(/\/chat\/completions$/i, '') + '/models';
           const btn = document.getElementById('fetchModelsBtn');
           const note = document.getElementById('modelFetchNote');
           if (note) note.textContent = '';
           if (btn) { btn.disabled = true; btn.textContent = '获取中…'; }
           try {
             const data = await fetchWithTimeout(url, {
-              headers: { 'Authorization': 'Bearer ' + cfg.apiKey, 'Accept': 'application/json' }
+              headers: protocol === 'anthropic'
+                ? { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'Accept': 'application/json' }
+                : { 'Authorization': 'Bearer ' + cfg.apiKey, 'Accept': 'application/json' }
             }, 30000, async res => {
               if (!res.ok) throw new Error('接口返回 ' + res.status);
               return res.json();
@@ -2461,6 +2980,18 @@
         if (!b) return '';
         if (/\/chat\/completions$/i.test(b)) return b;
         return b + '/chat/completions';
+      }
+      function protocolOf(cfg) {
+        const p = PROVIDER_PRESETS.find(x => x.id === (cfg && cfg.providerId));
+        return (p && p.protocol) || 'openai';
+      }
+      // Claude 走 Anthropic Messages 协议：POST {base}/messages，鉴权头是 x-api-key + anthropic-version
+      function buildAnthropicEndpoint(base) {
+        let b = String(base || '').trim().replace(/\/+$/, '');
+        if (!b) return '';
+        if (/\/messages$/i.test(b)) return b;
+        if (/\/v1$/i.test(b)) return b + '/messages';
+        return b + '/v1/messages';
       }
       function looksLikeCorsError(e) {
         const m = String((e && e.message) || e);
@@ -2699,31 +3230,52 @@
       }
 
       // 单次调用：优先流式；仅在尚未收到任何内容时降级非流式，避免重复请求和计费
-      async function callProviderOnce(text, cfg) {
-        const endpoint = buildChatEndpoint(cfg.proxyUrl || cfg.baseUrl);
+      // 组装一次请求（协议适配的唯一出口）：OpenAI Chat Completions 与 Anthropic Messages 两种格式
+      function buildAiRequest(text, cfg, stream) {
+        const protocol = protocolOf(cfg);
+        const base = cfg.proxyUrl || cfg.baseUrl;
+        const endpoint = protocol === 'anthropic' ? buildAnthropicEndpoint(base) : buildChatEndpoint(base);
         if (!endpoint) throw new Error('API 地址为空');
+        const userText = '请提取以下文本中的所有题目：\n\n' + text;
+        const maxTokens = cfg.maxTokens || 8000;
         const headers = { 'Content-Type': 'application/json' };
-        if (cfg.apiKey) headers['Authorization'] = 'Bearer ' + cfg.apiKey;
-        const messages = [
-          { role: 'system', content: RECOGNITION_SYSTEM_PROMPT },
-          { role: 'user', content: '请提取以下文本中的所有题目：\n\n' + text }
-        ];
-        const mkBody = stream => JSON.stringify({ model: cfg.model, messages, temperature: 0.1, max_tokens: cfg.maxTokens || 8000, stream });
+        if (protocol === 'anthropic') {
+          if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
+          headers['anthropic-version'] = '2023-06-01';
+          // 浏览器直连 Anthropic 需要这个头；走反向代理时由代理注入，避免多带一个 CORS 预检字段
+          if (!cfg.proxyUrl) headers['anthropic-dangerous-direct-browser-access'] = 'true';
+        } else if (cfg.apiKey) {
+          headers['Authorization'] = 'Bearer ' + cfg.apiKey;
+        }
+        const body = protocol === 'anthropic'
+          ? JSON.stringify({
+            model: cfg.model,
+            max_tokens: maxTokens,
+            temperature: 0.1,
+            system: RECOGNITION_SYSTEM_PROMPT,
+            messages: [{ role: 'user', content: [{ type: 'text', text: userText }] }],
+            stream,
+          })
+          : JSON.stringify({
+            model: cfg.model,
+            messages: [
+              { role: 'system', content: RECOGNITION_SYSTEM_PROMPT },
+              { role: 'user', content: userText },
+            ],
+            temperature: 0.1, max_tokens: maxTokens, stream,
+          });
+        return { protocol, endpoint, headers, body };
+      }
+
+      async function callProviderOnce(text, cfg) {
+        const streamReq = buildAiRequest(text, cfg, true);
+        const plainReq = buildAiRequest(text, cfg, false);
+        const protocol = streamReq.protocol;
+        const endpoint = streamReq.endpoint;
+        const headers = streamReq.headers;
         let streamedThinkLen = 0;
         let receivedAny = false;
-        try {
-          return await fetchWithTimeout(endpoint, {
-            method: 'POST',
-            headers,
-            body: mkBody(true),
-            signal: recognitionController?.signal,
-          }, 90000, async response => {
-          if (!response.ok) {
-            const body = await response.text().catch(() => '');
-            const error = new Error('接口返回 ' + response.status + ' ' + body.slice(0, 200));
-            error.noRetry = true;
-            throw error;
-          }
+        const readStream = async (response) => {
           if (!response.body || !response.body.getReader) throw new Error('当前浏览器不支持流式读取');
           const reader = response.body.getReader();
           const decoder = new TextDecoder('utf-8');
@@ -2732,9 +3284,19 @@
             const t = line.trim();
             if (!t.startsWith('data:')) return;
             const payload = t.slice(5).trim();
-            if (payload === '[DONE]') return;
+            if (!payload || payload === '[DONE]') return;
             let j;
             try { j = JSON.parse(payload); } catch (e) { return; }
+            if (protocol === 'anthropic') {
+              // Anthropic SSE：content_block_delta → delta.text_delta / thinking_delta
+              if (j.type === 'content_block_delta' && j.delta) {
+                if (typeof j.delta.text === 'string' && j.delta.text) { receivedAny = true; content += j.delta.text; }
+                else if (typeof j.delta.thinking === 'string' && j.delta.thinking) {
+                  receivedAny = true; reasoning += j.delta.thinking; streamedThinkLen += j.delta.thinking.length;
+                }
+              }
+              return;
+            }
             const delta = (j.choices && j.choices[0] && j.choices[0].delta) || {};
             if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) {
               receivedAny = true;
@@ -2756,25 +3318,45 @@
           if (buf.trim()) onData(buf);
           if (content || reasoning) return { content, reasoning, streamedThinkLen };
           throw new Error('模型未返回有效内容（可尝试更换模型）');
-          });
-        } catch (e) {
-          if (e.noRetry || receivedAny || recognitionController?.signal.aborted || looksLikeCorsError(e)) throw e;
-          // 非流式兜底
-          return await fetchWithTimeout(endpoint, {
-            method: 'POST',
-            headers,
-            body: mkBody(false),
-            signal: recognitionController?.signal,
-          }, 90000, async response => {
-          if (!response.ok) {
-            const body = await response.text().catch(() => '');
-            throw new Error('接口返回 ' + response.status + ' ' + body.slice(0, 200));
-          }
+        };
+        const readPlain = async (response) => {
           const data = await response.json();
+          if (protocol === 'anthropic') {
+            const blocks = Array.isArray(data.content) ? data.content : [];
+            const textOut = blocks.filter(b => b && b.type === 'text').map(b => b.text || '').join('');
+            const thinkOut = blocks.filter(b => b && (b.type === 'thinking' || b.type === 'redacted_thinking'))
+              .map(b => b.thinking || '').join('');
+            if (!textOut) throw new Error('模型未返回有效内容（可尝试更换模型）');
+            return { content: textOut, reasoning: thinkOut, streamedThinkLen: 0 };
+          }
           const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
           const content = msg.content;
           if (!content) throw new Error('模型未返回有效内容（可尝试更换模型）');
           return { content, reasoning: msg.reasoning_content || msg.reasoning || '', streamedThinkLen: 0 };
+        };
+        const onResponse = async (response) => {
+          if (!response.ok) {
+            const body = await response.text().catch(() => '');
+            const error = new Error('接口返回 ' + response.status + ' ' + body.slice(0, 200));
+            error.noRetry = true;
+            throw error;
+          }
+          return readStream(response);
+        };
+        try {
+          return await fetchWithTimeout(endpoint, {
+            method: 'POST', headers, body: streamReq.body, signal: recognitionController?.signal,
+          }, 90000, onResponse);
+        } catch (e) {
+          if (e.noRetry || receivedAny || recognitionController?.signal.aborted || looksLikeCorsError(e)) throw e;
+          return await fetchWithTimeout(endpoint, {
+            method: 'POST', headers, body: plainReq.body, signal: recognitionController?.signal,
+          }, 90000, async (response) => {
+            if (!response.ok) {
+              const body = await response.text().catch(() => '');
+              throw new Error('接口返回 ' + response.status + ' ' + body.slice(0, 200));
+            }
+            return readPlain(response);
           });
         }
       }
@@ -3653,3 +4235,15 @@
       initApp();
       console.log('✅ 期末复习系统 v' + APP_VERSION + ' 已就绪（设计令牌 · 三档动效 · 转场 · 跳题条）');
     })();
+
+
+
+
+
+
+
+
+
+
+
+
