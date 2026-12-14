@@ -14,17 +14,16 @@ let html = read('index.html');
 const banner = '<!-- 期末复习系统 · v1.3.5 | 单文件版（内联 CSS/JS，可直接双击打开） -->';
 html = html.replace(/^<!--[\s\S]*?-->\r?\n/, banner + '\n');
 
-const linkTag = '  <link rel="stylesheet" href="styles.css">';
-const scriptTag = '  <script src="app.js"></script>';
-if (!html.includes(linkTag) || !html.includes(scriptTag)) {
+const linkRe = /  <link rel="stylesheet" href="styles\.css(?:\?[^"]*)?">/;
+const scriptRe = /  <script src="app\.js(?:\?[^"]*)?"><\/script>/;
+if (!linkRe.test(html) || !scriptRe.test(html)) {
   throw new Error('index.html 结构变了：找不到 styles.css / app.js 引用行');
 }
 // 注意：replacement 里必须用函数形式，否则代码里的 $1/$&/$' 会被当成替换模式吃掉
-html = html.replace(linkTag, () => '  <style>\n' + css + '\n  </style>');
-html = html.replace(scriptTag, () => '  <script>\n' + js + '\n  </script>');
+html = html.replace(linkRe, () => '  <style>\n' + css + '\n  </style>');
+html = html.replace(scriptRe, () => '  <script>\n' + js + '\n  </script>');
 
 const out = '期末复习-单文件版.html';
 writeFileSync(join(dir, out), html, 'utf8');
 console.log(`已生成 ${out} · ${(html.length / 1024 / 1024).toFixed(2)} MB · ${html.split('\n').length} 行`);
-
 
