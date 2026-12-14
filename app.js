@@ -1,5 +1,5 @@
     (() => {
-      const APP_VERSION = '1.3.4';
+      const APP_VERSION = '1.3.5';
       const STORAGE_KEY = 'final_review_system_data_v141';
       const SESSION_KEY = 'final_review_session_v1';
       // 顺序分组练习的游标：记住每个题库每类「下一组从第几题开始」
@@ -40,6 +40,7 @@
       ];
 
       const CHANGELOG = [
+        { date:'2026.12.14', version:'v1.3.5', content:'练习与界面细节优化：顺序练习可按需选择起始范围，题号栏显示更居中，移动端结果页布局更整齐；其他细节优化。' },
         { date:'2026.12.10', version:'v1.3.4', content:'练习页新增「答题卡」：按题型分组的题号总览，答对绿、答错红、待自评橙、当前题描边，点题号直接跳题，可一键清空本次记录或交卷看成绩；新增断点续做，进度自动存本地，首页「继续练习」与题库页「继续上次练习」都能接着做，交卷或清空即清除；顺序模式选 5/10/20 题改为按题库分组顺下去，做完一组追问「下一组 / 重做这一组」，并新增「自选题目」自己勾题练习（搜索、全选、清空）；AI 供应商扩到 15 家，新增 Anthropic Claude 协议与 Gemini、MiniMax、小米 MiMo，图标统一为官方矢量；移动端 320–430px 全宽度、横屏与底部安全区适配，断网时启用内置兜底样式；数据可靠性加固：陈旧会话不再误恢复，存储写满时明确提示。' },
         { date:'2026.12.01', version:'v1.3.3', content:'识题与题库管理全面整理：文档与 PDF 的文本层按坐标重建，自动修复排版换行、选项粘连与页码干扰，末尾参考答案自动回填题目；练习覆盖单选、多选、判断、填空、简答与综合题，含错题重练、综合测试与正确率统计；题库支持重命名、同名合并去重、待补答案筛选与就地补改答案；练习与综合测试可选本次题量；识别支持多家 AI 供应商与自定义兼容地址，并有本地规则识别兜底；界面提供深色模式、三档动效与移动端安全区适配。' },
         { date:'2026.09.23', version:'v1.3.2', content:'首页首屏重构：新增长程莫比乌斯环带 3D 滚动揭示，联动旋转、放大、蓝色转白、白块扩展与灰化；标题保留单一可见展示，副标题更新为“Simply Lovely”；柔化首页控件反馈，并调整题库与学习轨迹区域位置。' },
@@ -354,6 +355,12 @@
         const out = items.slice(s, s + k);
         if (s + k > n) out.push(...items.slice(0, s + k - n));
         return out;
+      }
+      // 按所选题量分块时，下一组回到下一块的起点（最后一块之后绕回第 1 题）
+      function nextGroupStart(start, step, total) {
+        if (!total || !step) return 0;
+        if (start % step === 0) return ((Math.floor(start / step) + 1) % Math.ceil(total / step)) * step;
+        return (start + step) % total;
       }
 
       // 读取并校验未完成会话；题库被删除、结构不合法时返回 null
@@ -1188,7 +1195,7 @@
           <div class="card-elegant p-4 sm:p-6" id="questionCard"><div id="questionInner"></div></div>
           <div class="exam-nav flex justify-between items-center gap-2">
             <button class="btn-ghost text-sm press" onclick="window._prevQuestion()" id="prevBtn">← 上一题</button>
-            <div id="jumpBar" class="flex-1 flex gap-1 overflow-x-auto py-1 justify-start sm:justify-center"></div>
+            <div id="jumpBar" class="flex-1 flex gap-1 overflow-x-auto py-1"></div>
             <button class="btn-ghost text-sm press" onclick="window._nextQuestion()" id="nextBtn">下一题 →</button>
           </div>
           <p class="text-center text-xs text-secondary" id="qIndicator" aria-live="polite"></p>
@@ -1244,10 +1251,11 @@
           showToast(`本次练习自选 ${pool.length} 题（本类共 ${items.length} 题）`, 'info');
         } else if (wanted && wanted < items.length && mode === 'order') {
           const start = opts.groupStart != null ? Number(opts.groupStart) : readGroupStart(subId, cat);
-          const size = Math.min(wanted, items.length);
+          const step = Math.min(wanted, items.length);
+          const size = opts.groupSize != null ? Math.min(step, Math.max(1, Math.floor(Number(opts.groupSize) || step))) : step;
           pool = circularSlice(items, start, size);
           const from = ((Math.floor(Number(start) || 0) % items.length) + items.length) % items.length;
-          appState._group = { start: from, size: pool.length, total: items.length };
+          appState._group = { start: from, size: pool.length, total: items.length, step };
           appState._custom = null;
           showToast(`本组 ${pool.length} 题（第 ${from + 1}–${((from + pool.length - 1) % items.length) + 1} 题 · 本类共 ${items.length} 题）`, 'info');
         } else if (wanted && wanted < items.length) {
@@ -1460,6 +1468,7 @@
           html += `<button class="${cls}" onclick="window._goToQ(${i})" aria-label="第 ${i+1} 题" title="第 ${i+1} 题">${i+1}</button>`;
         }
         container.innerHTML = html;
+        container.classList.toggle('is-overflow', container.scrollWidth > container.clientWidth + 1);
         const cur = container.querySelector('.jump-dot.cur');
         if (cur && typeof cur.scrollIntoView === 'function') {
           cur.scrollIntoView({ inline: 'center', block: 'nearest', behavior: appState.motionLevel === 'off' ? 'auto' : 'smooth' });
@@ -1527,15 +1536,17 @@
             <p class="text-sm text-secondary mt-4">用时 ${fmtTime(r.seconds)}</p>
             ${r.wrong?`<p class="text-xs text-secondary mt-2">答错的 ${r.wrong} 题已自动存入错题本，可在题库页随时复习</p>`:''}
             ${appState._group ? `<div class="group-bar">
-              <span>${groupRangeLabel(appState._group.start, appState._group.size, appState._group.total)} · 本组 ${appState._group.size} 题</span>
-              <button class="btn-primary text-sm press" onclick="window._groupNext()">下一组</button>
-              <button class="btn-ghost text-sm press" onclick="window._groupRedo()">重做本组</button>
+              <span class="group-bar-label">${groupRangeLabel(appState._group.start, appState._group.size, appState._group.total)} · 本组 ${appState._group.size} 题</span>
+              <div class="group-actions">
+                <button class="btn-primary text-sm press" onclick="window._groupNext()">下一组</button>
+                <button class="btn-ghost text-sm press" onclick="window._groupRedo()">重做本组</button>
+              </div>
             </div>` : ''}
             ${appState._custom ? `<div class="group-bar">
-              <span>自选 ${appState._custom.size} 题</span>
-              <button class="btn-ghost text-sm press" onclick="window._customRepick()">重新选题目</button>
+              <span class="group-bar-label">自选 ${appState._custom.size} 题</span>
+              <div class="group-actions"><button class="btn-ghost text-sm press" onclick="window._customRepick()">重新选题目</button></div>
             </div>` : ''}
-            <div class="flex flex-wrap gap-2 justify-center mt-5">
+            <div class="result-actions">
               ${r.wrong ? `<button class="btn-primary press" onclick="window._redoWrong()">重练错题（${r.wrong}）</button>` : '<button class="btn-primary" disabled>全部答对</button>'}
               <button class="btn-ghost press" onclick="window._restartExam()">再来一遍</button>
               <button class="btn-ghost press" onclick="window._back()">返回题库</button>
@@ -1557,10 +1568,11 @@
         const catName = TYPE_NAMES[appState.currentCategory] || '练习';
         let title, sub, primaryBtn, secondaryBtn;
         if (g) {
-          const nextStart = (g.start + g.size) % g.total;
+          const step = g.step || g.size;
+          const nextStart = nextGroupStart(g.start, step, g.total);
           title = '这一组做完了';
           sub = `${groupRangeLabel(g.start, g.size, g.total)} · ${g.size} 题（${catName}共 ${g.total} 题）`;
-          primaryBtn = `<button class="btn-primary press" onclick="window._groupNext()">下一组 · ${groupRangeLabel(nextStart, g.size, g.total)}</button>`;
+          primaryBtn = `<button class="btn-primary press" onclick="window._groupNext()">下一组 · ${groupRangeLabel(nextStart, step, g.total)}</button>`;
           secondaryBtn = `<button class="btn-ghost press" onclick="window._groupRedo()">重做这一组</button>`;
         } else {
           title = '自选题目做完了';
@@ -2115,6 +2127,7 @@
           else count = (sub.questions[cat]?.length || 0);
           if (!count) return showToast(isWrong ? '错题本是空的，完成练习后会自动收录错题' : '该分类暂无题目','error');
           window._examLimit = 0;
+          window._examRange = null;
           const limitOptions = [0, 5, 10, 20].filter(n => n === 0 || n < count);
           const limitChips = limitOptions.length > 1 ? `
               <div class="space-y-1">
@@ -2123,6 +2136,34 @@
                   ${limitOptions.map(n => `<button class="${n === 0 ? 'btn-primary' : 'btn-ghost'} text-sm flex-1" data-limit="${n}" onclick="window._setExamLimit(${n})">${n ? n + ' 题' : '全部'}</button>`).join('')}
                 </div>
               </div>` : '';
+          const rangeList = (n) => {
+            const out = [];
+            for (let s = 0; s < count; s += n) out.push({ start: s, size: Math.min(n, count - s), label: `第 ${s + 1}–${Math.min(count, s + n)} 题` });
+            return out;
+          };
+          window._renderExamRangePicker = () => {
+            const box = document.getElementById('rangeBox');
+            const grid = document.getElementById('rangeGrid');
+            const hint = document.getElementById('rangeHint');
+            if (!box || !grid) return;
+            const n = window._examLimit;
+            const list = n > 0 ? rangeList(n) : [];
+            if (list.length <= 1) { box.style.display = 'none'; window._examRange = null; return; }
+            let sel = window._examRange;
+            if (!sel || sel.step !== n || !list.some(r => r.start === sel.start)) {
+              const cursor = readGroupStart(appState.currentSubjectId, cat);
+              const hit = list.find(r => cursor >= r.start && cursor < r.start + r.size) || list[0];
+              sel = { start: hit.start, size: hit.size, step: n };
+              window._examRange = sel;
+            }
+            const picked = list.find(r => r.start === sel.start) || list[0];
+            box.style.display = '';
+            grid.innerHTML = list.map(r => {
+              const on = picked.start === r.start;
+              return `<button type="button" class="range-chip${on ? ' on' : ''}" data-range="${r.start}" aria-pressed="${on ? 'true' : 'false'}" onclick="window._setExamRange(${r.start})">${r.label}</button>`;
+            }).join('');
+            if (hint) hint.textContent = `已选 ${picked.label}`;
+          };
           const name = isComp ? '综合测试' : isWrong ? '错题复习' : TYPE_NAMES[cat];
           const iconColor = isWrong ? 'var(--red)' : isComp ? 'var(--purple)' : 'var(--accent)';
           const iconBg = isWrong ? 'color-mix(in srgb, var(--red) 10%, transparent)' : isComp ? 'color-mix(in srgb, var(--purple) 10%, transparent)' : 'color-mix(in srgb, var(--accent) 10%, transparent)';
@@ -2135,6 +2176,10 @@
                 <p class="text-sm text-secondary">共 ${count} 题 · 选择作答方式</p>
               </div>
               ${limitChips}
+              <div id="rangeBox" class="space-y-1" style="display:none">
+                <p class="text-xs text-secondary">顺序作答 · 从哪一组开始<span id="rangeHint" style="margin-left:6px;color:var(--accent)"></span></p>
+                <div class="range-grid" id="rangeGrid"></div>
+              </div>
               <button class="mode-opt" onclick="window._startExamWith('order')">
                 <span class="mode-opt-icon" style="background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent)">${iconSvg('arrowRight', 22)}</span>
                 <span class="text-left"><span class="block font-semibold text-sm">顺序作答</span><span class="text-xs text-secondary">按${isComp?'题型分组':'题目'}顺序逐题作答，即时批改</span></span>
@@ -2158,7 +2203,10 @@
               </div>
             </div>`);
           window._setExamLimit = (n) => {
-            window._examLimit = Number(n) || 0;
+            const next = Number(n) || 0;
+            const changed = next !== window._examLimit;
+            window._examLimit = next;
+            if (changed) window._examRange = null;
             document.querySelectorAll('[data-limit]').forEach(b => {
               const on = Number(b.dataset.limit) === window._examLimit;
               b.className = (on ? 'btn-primary' : 'btn-ghost') + ' text-sm flex-1';
@@ -2166,8 +2214,33 @@
             });
             const hint = document.getElementById('limitHint');
             if (hint) hint.textContent = window._examLimit ? `本次 ${window._examLimit} 题` : `全部 ${count} 题`;
+            window._renderExamRangePicker();
           };
-          window._startExamWith = (mode) => { closeModal(); startExam(appState.currentSubjectId, cat, mode, window._examLimit || 0); };
+          window._setExamRange = (start) => {
+            const n = window._examLimit;
+            if (!n) return;
+            const hit = rangeList(n).find(r => r.start === Number(start));
+            if (!hit) return;
+            window._examRange = { start: hit.start, size: hit.size, step: n };
+            document.querySelectorAll('#rangeGrid .range-chip').forEach(b => {
+              const on = Number(b.dataset.range) === hit.start;
+              b.classList.toggle('on', on);
+              b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            const hint = document.getElementById('rangeHint');
+            if (hint) hint.textContent = `已选 ${hit.label}`;
+          };
+          window._startExamWith = (mode) => {
+            closeModal();
+            const lim = window._examLimit || 0;
+            const r = window._examRange;
+            if (mode === 'order' && lim && r) {
+              writeGroupStart(appState.currentSubjectId, cat, r.start);
+              startExam(appState.currentSubjectId, cat, mode, lim, { forceNew: true, groupStart: r.start, groupSize: r.size });
+              return;
+            }
+            startExam(appState.currentSubjectId, cat, mode, lim);
+          };
         };
 
         // 自选题目：勾题 → 只练勾选的这批（顺序按题库顺序）
@@ -2575,16 +2648,17 @@
         window._groupNext = () => {
           const g = appState._group;
           if (!g) return;
-          const nextStart = (g.start + g.size) % g.total;
+          const step = g.step || g.size;
+          const nextStart = nextGroupStart(g.start, step, g.total);
           writeGroupStart(appState.currentSubjectId, appState.currentCategory, nextStart);
           closeModal();
-          startExam(appState.currentSubjectId, appState.currentCategory, 'order', g.size, { forceNew: true, groupStart: nextStart });
+          startExam(appState.currentSubjectId, appState.currentCategory, 'order', step, { forceNew: true, groupStart: nextStart });
         };
         window._groupRedo = () => {
           const g = appState._group;
           if (!g) return;
           closeModal();
-          startExam(appState.currentSubjectId, appState.currentCategory, 'order', g.size, { forceNew: true, groupStart: g.start });
+          startExam(appState.currentSubjectId, appState.currentCategory, 'order', g.step || g.size, { forceNew: true, groupStart: g.start, groupSize: g.size });
         };
         window._customRedo = () => {
           const list = (appState.currentQuestions || []).slice();
@@ -4235,10 +4309,6 @@
       initApp();
       console.log('✅ 期末复习系统 v' + APP_VERSION + ' 已就绪（设计令牌 · 三档动效 · 转场 · 跳题条）');
     })();
-
-
-
-
 
 
 

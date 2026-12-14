@@ -4,7 +4,7 @@
 
 **在线使用：<https://contr0l-text-review.netlify.app/>**
 
-![version](https://img.shields.io/badge/version-v1.3.4-blue)
+![version](https://img.shields.io/badge/version-v1.3.5-blue)
 ![build](https://img.shields.io/badge/build-none-brightgreen)
 ![backend](https://img.shields.io/badge/backend-none-lightgrey)
 ![offline](https://img.shields.io/badge/single--file-offline-success)
@@ -24,7 +24,7 @@
 
 **练习**
 - 五种题型单练或综合测试；顺序 / 乱序 / 看题三种模式。
-- 题量可选全部、5、10、20 —— **顺序模式下按题库分组顺下去**：这一组做完问「下一组还是重做这一组」，从上次结束的地方继续，走完整库自动回环，不会每次进来都抽到同一批题。
+- 题量可选全部、5、10、20 —— **顺序模式下可先选从哪一组开始**（如第 1–5 题、第 6–10 题），按题库分块顺下去：这一组做完问「下一组还是重做这一组」，从上次结束的地方继续，走完整库自动回环，不会每次进来都抽到同一批题。
 - **自选题目**：自己勾题练，支持搜索题干/选项、全选、清空，只练勾选的那几道。
 
 **答题卡与断点续做**
@@ -44,6 +44,7 @@
 **体验**
 - 深色模式；动效三档（完整 / 精简 / 关闭）。
 - 移动端：左右滑动切题，320–430px 全宽度适配，横屏与底部安全区都处理过。
+- 题号栏在桌面与移动端居中显示；移动端结果页的分组与操作按钮排列更整齐。
 - 单文件版：`期末复习-单文件版.html` 把 CSS/JS 内联，断网也能双击打开。
 
 <img src="screenshots/mobile.png" width="330" alt="移动端练习页">
